@@ -335,8 +335,10 @@ run create "$W" --dry-run
 ok "構造の誤り: dry-run も rc=2、BAD_SPEC:" "$([ $rc = 2 ] && [ "$(has "$out" 'BAD_SPEC:')" = 1 ] && echo 1 || echo 0)"
 mkwork; mani "$GOOD"; run create "$W"
 sed -i 's/^- 元:/- 形式: 3\n- 元:/' "$W/docs/specs/todo.md"
+copy_before=$(cat "$W/TodoWpf/docs/specs/todo.md"); sync_before=$(cat "$W/TodoWpf/docs/specs/.spec-sync.json")
 run sync-spec "$W"
 ok "形式 3: sync-spec は rc=2、BAD_SPEC:" "$([ $rc = 2 ] && [ "$(has "$out" 'BAD_SPEC:')" = 1 ] && echo 1 || echo 0)"
+ok "形式 3: 候補の仕様書のコピーと .spec-sync.json は、変わらない" "$([ "$copy_before" = "$(cat "$W/TodoWpf/docs/specs/todo.md")" ] && [ "$sync_before" = "$(cat "$W/TodoWpf/docs/specs/.spec-sync.json")" ] && echo 1 || echo 0)"
 
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]

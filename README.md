@@ -139,7 +139,7 @@ Skill の起動には、スラッシュで打つものと、依頼文から自�
 - **`/add-feature`**: 仕様書から、計画 → 承認 → Red → Green → 検証、まで進める。
 - この 3 つは、**このリポジトリの Skill (`cpp-test-first`、`csharp-test-first`、`build-test-loop` など) と scripts を、前提にする。**
 - **このリポジトリに残る、仕様書とのつなぎ**: `/new-solution --spec <仕様書>` と `new_solutions.py` が、仕様書 (`docs/specs/*.md`。「## 構成案」「具体例」「境界値と異常系」) を読んで、器と、テストケースの種を作る。
-  - 仕様書の形式は、このリポジトリが読む側。
+  - 仕様書の形式は、このリポジトリが読む側。**仕様書の読み取りは 2 か所にある** (ここの `skills/new-solution/scripts/spec_import.py` と、`claude-spec-workflow` の `skills/feature-spec/scripts/spec_report.py` の `parse_spec`)。意図した重複なので、変えるときは両方を同時に直し、共有の fixture (同じ入力) で、同じ結果になることを、両方のテストで確かめる。
   - `/new-solution` が `CLAUDE.md` に書く 3 行が、`claude-spec-workflow` の Skill の入口になる。
 - 流れ: `/brainstorm` → `/update-from-ideas` → `/add-feature`。`/new-solution --spec <仕様書>` で、器を先に作ってもよい。
 
@@ -376,7 +376,7 @@ install/install.sh --rules-only --rules-dir <プロジェクト>/.claude/rules \
 | 分類 | テスト |
 |---|---|
 | ウォッチャーと結果の変換 | `fake_watcher`、`host_tools_static`、`harness_note` (`RESULT_INFO` と `NOTE`)、`loop_hardening` (止めどき)、`summarize_build_log`、`summarize_test_log`、`gtest_once`、`uitest_once`、`project_scope` (`--project`) |
-| ソリューションの生成 | `new_solution` (C++)、`mfc_class_names` (MFC の自作クラスに `C` 接頭辞を付けない)、`new_solution_wpf`、`new_solution_winforms`、`new_solution_csharp_dll`、`new_solution_spec_import`、`new_solutions`、`ui_tests_gen` |
+| ソリューションの生成 | `new_solution` (C++)、`mfc_class_names` (MFC の自作クラスに `C` 接頭辞を付けない)、`new_solution_wpf`、`new_solution_winforms`、`new_solution_csharp_dll`、`new_solution_spec_import`、`spec_import_format2` (仕様書の形式 1・2 の読み取り)、`new_solutions`、`ui_tests_gen` |
 | 層・プロジェクトの追加 | `add_layer`、`add_project`、`add_project_skill` (`/add-project` と `solution_state.py`)、`add_reference`、`add_ui_host`、`add_common`、`win32_platform` |
 | テスト先行と、テストの検査 | `test_guard` (`snapshot` / `check` / `audit`)、`ui_test_first_skill`、`fix_policy` |
 | 静的検査 | `mfc_check`、`mfc_lib`、`mfc_cobject_rules`、`mfc_screen_model`、`mfc_wizard_layout`、`mfc_sdi_wizard_look`・`mfc_mdi_wizard_look` (SDI・MDI の初期状態)、`mfc_app_commands`、`wpf_check`、`winforms_check`、`wpf_menu_note`、`ui_guideline_check` |

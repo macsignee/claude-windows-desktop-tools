@@ -7,6 +7,10 @@
   3. CLAUDE.md に、「## 仕様書」の節を足す (仕様書とケースの種へのリンク。すでにあれば、足さない)。
 
 このモジュールは、new_solution.py が読み込む。単独では、実行しない。コードやテストは、書かない。
+
+注意: read_spec / _validate_v2 (仕様書の読み取り) は、claude-spec-workflow の skills/feature-spec/scripts/spec_report.py の
+parse_spec と、意図して重複している。変えるときは、両方を同時に直し、同じ入力の固定の例 (共有の fixture) で、同じ結果・同じ
+エラー文になることを、両方のテストで確かめる。
 """
 import os
 import re
@@ -52,7 +56,7 @@ class SpecError(ValueError):
     """仕様書の、未対応の版・構造の誤り。メッセージは利用者向けの 1 行 (呼び出し側が BAD_SPEC: を付ける)。"""
 
 
-ID_RE = re.compile(r'^AC-(\d+)$')
+ID_RE = re.compile(r'^AC-([1-9]\d*)$')
 
 
 def _validate_v2(counter, tables):
@@ -101,21 +105,26 @@ def read_spec(text):
     """-> {'format': 1|2, 'counter': int|None, 'examples': [{'id', 'cells'}], 'bounds': [...]}。誤りは SpecError。"""
     text = text.lstrip('\ufeff').replace('\r\n', '\n')
     head = re.split(r'^## ', text, maxsplit=1, flags=re.M)[0]
-    m = re.search(r'^- 形式:[ \t]*(\S*)', head, re.M)
+    m = re.search(r'^- 形式[ \t]*[:：][ \t]*(\S*)', head, re.M)
     fmt = 1
     if m:
+        if not m.group(1):
+            raise SpecError('「- 形式:」の値が空 (1 か 2 を書く)')
         if m.group(1) not in ('1', '2'):
             raise SpecError(f'未対応の形式: 「{m.group(1)}」 (対応は 1 と 2。このツールを更新する)')
         fmt = int(m.group(1))
     names = ('具体例', '境界値と異常系')
     tables = [(n, *_table(_section(text, n))) for n in names]
+    mc = re.search(r'^- AC 採番[ \t]*[:：][ \t]*(\d*)', head, re.M)
     if fmt == 1:
+        if mc or any(t[1] and t[1][0] == 'ID' for t in tables):
+            raise SpecError('表に ID の列か「AC 採番」の行があるが、「- 形式: 2」の行がない')
         ex, bd = ([{'id': f'{p}{i}', 'cells': r} for i, r in enumerate(t[2], 1)]
                   for p, t in zip('EB', tables))
         return {'format': 1, 'counter': None, 'examples': ex, 'bounds': bd}
-    mc = re.search(r'^- AC 採番:[ \t]*(\d+)', head, re.M)
-    (_, ex), (_, bd) = _validate_v2(int(mc.group(1)) if mc else None, tables)
-    return {'format': 2, 'counter': int(mc.group(1)), 'examples': ex, 'bounds': bd}
+    counter = int(mc.group(1)) if mc and mc.group(1) else None
+    (_, ex), (_, bd) = _validate_v2(counter, tables)
+    return {'format': 2, 'counter': counter, 'examples': ex, 'bounds': bd}
 
 
 def _title(spec_text, fallback):

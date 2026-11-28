@@ -109,6 +109,20 @@ bad "採番が最大の ID より小さい" "採番" $'# t\n\n- 形式: 2\n- AC 
 bad "採番の行なし" "採番" $'# t\n\n- 形式: 2\n\n'"$EX"
 bad "ID が AC-x" "ID の形" "$H"$'## 具体例\n| ID | 入力 | 期待する出力 | 補足 |\n|---|---|---|---|\n| AC-x | a | b | |\n'
 
+# P1-P3: 形式の行の表記ゆれ・欠落・ID の形
+r=$(printf '%s' "${H//形式: 2/形式：2}$EX" > "$T/fw.md"; py "$T/fw.md" "d = s.read_spec(text); print(d['format'], d['counter'], [e['id'] for e in d['examples']])")
+ok "v2: 全角コロン「形式：2」を受け付ける ($r)" "$([ "$r" = "2 4 ['AC-1']" ] && echo 1 || echo 0)"
+r=$(printf '%s' "${H//形式: 2/形式 : 2}${EX}" > "$T/sp.md"; py "$T/sp.md" "d = s.read_spec(text); print(d['format'], d['counter'], [e['id'] for e in d['examples']])")
+ok "v2: 「形式 : 2」を受け付ける ($r)" "$([ "$r" = "2 4 ['AC-1']" ] && echo 1 || echo 0)"
+bad "形式 1 に AC 採番の行" "形式: 2" $'# t\n\n- AC 採番: 1\n\n## 具体例\n| 入力 | 期待する出力 |\n|---|---|\n| a | b |\n'
+bad "形式 1 に AC 採番の行 (全角コロン)" "形式: 2" $'# t\n\n- AC 採番：1\n\n## 具体例\n| 入力 | 期待する出力 |\n|---|---|\n| a | b |\n'
+bad "形式の行がなく、表の先頭が ID" "形式: 2" $'# t\n\n'"$EX"
+bad "形式の行がなく、境界値の表の先頭が ID" "形式: 2" $'# t\n\n## 境界値と異常系\n| ID | ケース | 振る舞い |\n|---|---|---|\n| AC-1 | a | b |\n'
+bad "形式の値が空" "値が空" $'# t\n\n- 形式:\n- AC 採番: 1\n\n'"$EX"
+bad "形式の値が数字でない" "未対応" $'# t\n\n- 形式: x\n\n'"$EX"
+bad "AC-01 (先頭の 0)" "ID の形" "$H"$'## 具体例\n| ID | 入力 | 期待する出力 | 補足 |\n|---|---|---|---|\n| AC-01 | a | b | |\n'
+bad "AC-0" "ID の形" "$H"$'## 具体例\n| ID | 入力 | 期待する出力 | 補足 |\n|---|---|---|---|\n| AC-0 | a | b | |\n'
+
 # すべて空の行は、数えず、除く
 printf '%s' "$H$EX" | sed 's/^| AC-1 | a | b | |$/| AC-1 | a | b | |\n| | | | |/' > "$T/empty.md"
 r=$(py "$T/empty.md" "d = s.read_spec(text); print(len(d['examples']), [e['id'] for e in d['examples']])")
