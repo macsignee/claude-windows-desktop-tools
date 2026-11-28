@@ -224,11 +224,29 @@ def write_record(folder, copies):
         f.write('\n')
 
 
+def check_spec(parent, shared):
+    """共通の仕様書の版・構造を、何かを作る・書く前に検査する。誤りなら BAD_SPEC: で止まる (rc=2)。"""
+    spec = shared.get('spec')
+    if not spec:
+        return
+    try:
+        text = open(os.path.join(parent, spec), encoding='utf-8-sig').read()
+    except (OSError, UnicodeDecodeError):
+        return
+    try:
+        SI.read_spec(text.replace('\r\n', '\n'))
+    except SI.SpecError as e:
+        die(f'BAD_SPEC: {e}')
+
+
 def spec_plan(parent, shared, c):
     spec = shared.get('spec')
     if not spec:
         return None
-    return SI.plan(c['folder'], os.path.join(parent, spec), TESTS_LABEL.get(c['tests']))
+    try:
+        return SI.plan(c['folder'], os.path.join(parent, spec), TESTS_LABEL.get(c['tests']))
+    except SI.SpecError as e:
+        die(f'BAD_SPEC: {e}')
 
 
 def import_spec_for(parent, shared, c):
@@ -282,6 +300,7 @@ def write_candidates_section(parent, shared, cands):
 
 def cmd_create(parent, dry):
     shared, cands = load(parent)
+    check_spec(parent, shared)
     new = [c for c in cands if not solutions_in(c['folder'])]
     skipped = [c for c in cands if c not in new]
     fails = []
@@ -359,6 +378,7 @@ def cmd_sync(parent, dry):
     shared, cands = load(parent)
     if not shared.get('spec'):
         die(f'{MANIFEST} に「- 仕様書: <パス>」がない。同期する仕様書が、決まっていない')
+    check_spec(parent, shared)
     conflicts, changed = 0, 0
     for c in cands:
         if not solutions_in(c['folder']):
