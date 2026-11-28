@@ -62,5 +62,51 @@ printf 'CHECKED\n' > "$D/docs/specs/tax.cases.md"
 python3 -I "$NS" "$D" --spec "$D/docs/specs/tax.md" >/dev/null 2>&1
 ok "keep: 既存の .cases.md を、上書きしない" "$([ "$(cat "$D/docs/specs/tax.cases.md")" = CHECKED ] && echo 1 || echo 0)"
 
+# ---------------------------------------------------------------- 形式 2 (AC-n) と、BAD_SPEC (何も作る前に止まる)
+V2_BODY=$(cat <<'EOF'
+# 税込み計算
+
+- 状態: 確定
+- 日付: 2026-11-20
+- 形式: 2
+- AC 採番: 4
+
+## 目的
+税込金額を計算する。
+
+## 具体例
+| ID | 入力 | 期待する出力 | 補足 |
+|---|---|---|---|
+| AC-1 | 100円 x 3, 8% | 324 | |
+| AC-4 | 0円 | 0 | 境界 |
+
+## 境界値と異常系
+| ID | ケース | 振る舞い | 補足 |
+|---|---|---|---|
+| AC-3 | 数量 0 | 例外 | |
+
+## 変更履歴
+- 2026-11-20: 形式 2 へ移行 (E1→AC-1, E2→AC-2, B1→AC-3)
+- 2026-11-25: AC-2 を削除、AC-4 を追加
+EOF
+)
+v2_for() {   # v2_for <フォルダ> <本文>: 形式 2 の仕様書 (構成案つき) を docs/specs/tax.md に書く
+  mkdir -p "$1/docs/specs"
+  { printf '%s\n' "$2"; printf '\n## 構成案\n- メインの種類: csharp-dll\n- 層: logic\n- テスト: mstest\n'; } > "$1/docs/specs/tax.md"
+}
+nothing_new() { [ -z "$(find "$1" -mindepth 1 -not -path "$1/docs*")" ] && [ ! -e "$1/CLAUDE.md" ] && [ ! -e "$1/docs/specs/tax.cases.md" ]; }
+D="$T/V2"; v2_for "$D" "$V2_BODY"
+python3 -I "$NS" "$D" --spec "$D/docs/specs/tax.md" >"$T/v2.txt" 2>&1; rc=$?
+C="$D/docs/specs/tax.cases.md"
+ok "v2: rc=0" $([ $rc = 0 ] && echo 1 || echo 0)
+ok "v2: .cases.md に AC-1 と AC-3、(E) なし" "$(grep -q -- '- \[ \] AC-1' "$C" && grep -q -- '- \[ \] AC-3' "$C" && ! grep -q '(E)' "$C" && echo 1 || echo 0)"
+D="$T/V3"; v2_for "$D" "${V2_BODY//形式: 2/形式: 3}"
+python3 -I "$NS" "$D" --spec "$D/docs/specs/tax.md" >"$T/v3.txt" 2>&1; rc=$?
+ok "v3: rc=2、BAD_SPEC:" "$([ $rc = 2 ] && grep -q 'BAD_SPEC:' "$T/v3.txt" && echo 1 || echo 0)"
+ok "v3: 何も作られない (ソリューション・CLAUDE.md・.cases.md)" "$(nothing_new "$D" && echo 1 || echo 0)"
+D="$T/V2bad"; v2_for "$D" "${V2_BODY//AC 採番: 4/AC 採番: 2}"
+python3 -I "$NS" "$D" --spec "$D/docs/specs/tax.md" >"$T/v2bad.txt" 2>&1; rc=$?
+ok "v2bad (AC 採番が最大の ID より小さい): rc=2、BAD_SPEC:、何も作らない" "$([ $rc = 2 ] && grep -q 'BAD_SPEC:' "$T/v2bad.txt" && nothing_new "$D" && echo 1 || echo 0)"
+
 echo "PASS: $pass FAIL: $fail"
 [ "$fail" = 0 ]

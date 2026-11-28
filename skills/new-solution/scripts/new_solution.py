@@ -3021,6 +3021,17 @@ def apply_spec(a):
     print(f'構成案 ({a.spec}) から読み取った: {", ".join(used) if used else "(なし。すべて、引数で指定済み、または、構成案で未定)"}')
 
 
+def check_spec_format(path):
+    """--spec の仕様書の版・構造を、何かを作る前に検査する。誤りなら BAD_SPEC: を出して rc=2 (ファイルがない・読めない場合は、既存の経路に任せる)。"""
+    sys.path.insert(0, HERE)
+    import spec_import as SI
+    try:
+        SI.check_file(path)
+    except SI.SpecError as e:
+        print(f'BAD_SPEC: {e}')
+        sys.exit(2)
+
+
 def import_spec(a, folder):
     """--spec の仕様書を、新しいソリューションへ取り込む (spec_import.py。仕様書・メモの配置、テストケースの種、CLAUDE.md の節)。"""
     sys.path.insert(0, HERE)
@@ -3062,6 +3073,8 @@ def main():
     if a.gtest == 'nuget' or a.gtest_from:
         die(AL.GTEST_NUGET_REMOVED)
 
+    if a.spec:
+        check_spec_format(a.spec)
     folder = os.path.abspath(a.folder)
     if a.check_git:
         check_git(folder)

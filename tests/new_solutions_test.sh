@@ -295,5 +295,50 @@ ok "不正なサブコマンド: rc=2" "$(eq $rc 2)"
 run create "$T/no_such_dir"
 ok "フォルダがない: rc=2" "$(eq $rc 2)"
 
+# ---------------------------------------------------------------- 形式 2 の仕様書 / BAD_SPEC
+mkwork; mani "$GOOD"
+cat > "$W/docs/specs/todo.md" <<'EOF'
+# 税込み計算
+
+- 状態: 確定
+- 日付: 2026-11-20
+- 形式: 2
+- AC 採番: 4
+
+## 目的
+税込金額を計算する。
+
+## 具体例
+| ID | 入力 | 期待する出力 | 補足 |
+|---|---|---|---|
+| AC-1 | 100円 x 3, 8% | 324 | |
+| AC-4 | 0円 | 0 | 境界 |
+
+## 境界値と異常系
+| ID | ケース | 振る舞い | 補足 |
+|---|---|---|---|
+| AC-3 | 数量 0 | 例外 | |
+
+## 変更履歴
+- 2026-11-20: 形式 2 へ移行 (E1→AC-1, E2→AC-2, B1→AC-3)
+- 2026-11-25: AC-2 を削除、AC-4 を追加
+EOF
+run create "$W"
+ok "形式 2: create は rc=0" "$(eq $rc 0)"
+ok "形式 2: 各候補の .cases.md に AC-1 と AC-3" "$([ "$(grep -l -- '- \[ \] AC-1' "$W"/*/docs/specs/todo.cases.md | wc -l)" = 4 ] && [ "$(grep -l -- '- \[ \] AC-3' "$W"/*/docs/specs/todo.cases.md | wc -l)" = 4 ] && echo 1 || echo 0)"
+mkwork; mani "$GOOD"
+printf '# x\n\n- 形式: 2\n- AC 採番: 1\n\n## 具体例\n| 入力 | 期待 |\n|---|---|\n| a | b |\n' > "$W/docs/specs/todo.md"
+run create "$W"
+ok "構造の誤り: create は rc=2、BAD_SPEC:" "$([ $rc = 2 ] && [ "$(has "$out" 'BAD_SPEC:')" = 1 ] && echo 1 || echo 0)"
+ok "構造の誤り: 何も作らない" "$(nothing_created)"
+run create "$W" --dry-run
+ok "構造の誤り: dry-run も rc=2、BAD_SPEC:" "$([ $rc = 2 ] && [ "$(has "$out" 'BAD_SPEC:')" = 1 ] && echo 1 || echo 0)"
+mkwork; mani "$GOOD"; run create "$W"
+sed -i 's/^- 元:/- 形式: 3\n- 元:/' "$W/docs/specs/todo.md"
+copy_before=$(cat "$W/TodoWpf/docs/specs/todo.md"); sync_before=$(cat "$W/TodoWpf/docs/specs/.spec-sync.json")
+run sync-spec "$W"
+ok "形式 3: sync-spec は rc=2、BAD_SPEC:" "$([ $rc = 2 ] && [ "$(has "$out" 'BAD_SPEC:')" = 1 ] && echo 1 || echo 0)"
+ok "形式 3: 候補の仕様書のコピーと .spec-sync.json は、変わらない" "$([ "$copy_before" = "$(cat "$W/TodoWpf/docs/specs/todo.md")" ] && [ "$sync_before" = "$(cat "$W/TodoWpf/docs/specs/.spec-sync.json")" ] && echo 1 || echo 0)"
+
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]
