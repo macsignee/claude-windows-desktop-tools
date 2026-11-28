@@ -3026,11 +3026,7 @@ def check_spec_format(path):
     sys.path.insert(0, HERE)
     import spec_import as SI
     try:
-        text = open(path, encoding='utf-8-sig').read()
-    except (OSError, UnicodeDecodeError):
-        return
-    try:
-        SI.read_spec(text.replace('\r\n', '\n'))
+        SI.check_file(path)
     except SI.SpecError as e:
         print(f'BAD_SPEC: {e}')
         sys.exit(2)

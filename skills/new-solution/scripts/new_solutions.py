@@ -230,11 +230,7 @@ def check_spec(parent, shared):
     if not spec:
         return
     try:
-        text = open(os.path.join(parent, spec), encoding='utf-8-sig').read()
-    except (OSError, UnicodeDecodeError):
-        return
-    try:
-        SI.read_spec(text.replace('\r\n', '\n'))
+        SI.check_file(os.path.join(parent, spec))
     except SI.SpecError as e:
         die(f'BAD_SPEC: {e}')
 

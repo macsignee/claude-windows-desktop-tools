@@ -83,6 +83,20 @@ def _validate_v2(counter, tables):
     return out
 
 
+def load_text(path):
+    """仕様書を読む (utf-8-sig。CRLF は LF にする)。"""
+    return open(path, encoding='utf-8-sig').read().replace('\r\n', '\n')
+
+
+def check_file(path):
+    """仕様書の版・構造を検査する。誤りは SpecError。ファイルがない・読めない場合は、何もしない (呼び出し側の既存の経路に任せる)。"""
+    try:
+        text = load_text(path)
+    except (OSError, UnicodeDecodeError):
+        return
+    read_spec(text)
+
+
 def read_spec(text):
     """-> {'format': 1|2, 'counter': int|None, 'examples': [{'id', 'cells'}], 'bounds': [...]}。誤りは SpecError。"""
     text = text.lstrip('\ufeff').replace('\r\n', '\n')
@@ -139,7 +153,7 @@ def cases_text(spec_rel, title, examples, bounds, kind, fmt=1):
 def plan(folder, spec_path, tests_label):
     """何を書くかを、決める (書かない)。-> dict: {'copies': [(src, rel)], 'cases_rel', 'cases', 'spec_rel', 'counts'}"""
     spec_path = os.path.abspath(spec_path)
-    text = open(spec_path, encoding='utf-8-sig').read().replace('\r\n', '\n')
+    text = load_text(spec_path)
     folder = os.path.abspath(folder)
     spec_rel = 'docs/specs/' + os.path.basename(spec_path)
     copies = []
