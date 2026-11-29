@@ -58,7 +58,7 @@ def check_uses_direction(sln_dir, name, kind, uses):
     role = kind if kind in ('data', 'logic', 'viewmodel') else (layer_rules.role_of_name(name) if kind == 'lib' else 'other')
     bad = solution_state.uses_violations(sln_dir, name, role, uses)
     if bad:
-        die('\n'.join(bad) + '\n何も書いていない。--uses を、下の層だけにする')
+        die('\n'.join(bad) + '\n何も書いていない。--uses を、下の層だけにする。この層の役割が違うなら、--kind (data / logic / viewmodel) で渡す (--kind lib は、名前に Data / Logic を含むと、その役割として検査する)')
 
 
 def new_guid():

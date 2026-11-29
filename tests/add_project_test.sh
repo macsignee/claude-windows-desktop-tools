@@ -147,6 +147,8 @@ python3 "$AP" "$D" Lib1 --kind lib --uses LogicLayer >/dev/null; rc=$?
 ok "uses 向き: 名前に役割の語がない lib は other なので止めない (rc=0)" "$([ $rc = 0 ] && [ -f "$D/Lib1/Lib1.csproj" ] && echo 1 || echo 0)"
 out="$(python3 "$AP" "$D" BadData --kind data --uses LogicLayer --tests-only)"
 ok "uses 向き: --tests-only は検査しない (違反の文言が出ない)" "$([ "$(has "$out" '層の向きの違反')" = 0 ] && echo 1 || echo 0)"
+out="$(python3 "$AP" "$D" MetadataStore --kind lib --uses LogicLayer)"; rc=$?
+ok "uses 向き: 名前に Data を含む lib の違反でも rc=2 で、エラー文が --kind を案内する" "$([ $rc = 2 ] && [ "$(has "$out" '--kind')" = 1 ] && [ ! -e "$D/MetadataStore" ] && echo 1 || echo 0)"
 
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]

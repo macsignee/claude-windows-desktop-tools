@@ -155,7 +155,7 @@ def check_uses_direction(sln_dir, name, role, uses):
         return
     bad = solution_state.uses_violations(sln_dir, name, role, uses)
     if bad:
-        die('\n'.join(bad) + '\n何も書いていない。--uses を、下の層だけにする')
+        die('\n'.join(bad) + '\n何も書いていない。--uses を、下の層だけにする。この層の役割が違うなら、--role (data / logic / other) で渡す (名前に Data / Logic を含むと、その役割として検査する)')
 
 
 def new_guid():

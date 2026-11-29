@@ -273,6 +273,10 @@ run_al "$SD1" Multi --tests none --uses DataLayer LogicLayer --role data >"$WORK
 run_al "$SD1" DataLayer --tests-only --uses LogicLayer >"$WORK/d5.txt" 2>&1
 ! grep -q '層の向きの違反' "$WORK/d5.txt" && ok "向き: --tests-only は検査しない" || ng "向き: --tests-only は検査しない"
 
+run_al "$SD1" SlashData --tests none --uses LogicLayer/ --role data >"$WORK/d6.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && [ ! -e "$SD1/SlashData" ] && ok "向き: --uses LogicLayer/ (末尾の /) も止める" || ng "向き: --uses LogicLayer/ (末尾の /) も止める"
+grep -q -- '--role' "$WORK/d1.txt" && ok "向き: エラー文が --role (役割を渡す方法) を案内する" || ng "向き: エラー文が --role (役割を渡す方法) を案内する"
+
 echo
 if [ "$fail" -eq 0 ]; then echo "すべて OK"; else echo "失敗あり"; fi
 exit "$fail"

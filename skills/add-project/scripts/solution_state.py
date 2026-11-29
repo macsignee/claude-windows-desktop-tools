@@ -240,6 +240,7 @@ def uses_violations(sln_dir, new_name, new_role, uses):
     assign_roles(projects, main_name, settings)
     out = []
     for u in uses:
+        u = os.path.normpath(u)     # LogicLayer/ や ./LogicLayer でも、すり抜けない
         q = projects.get(u)
         if q and is_upward_ref(new_role, q['role']):
             out.append(f'層の向きの違反: {new_name} ({new_role}) は、上の層 {u} ({q["role"]}) を --uses できない '

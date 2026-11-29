@@ -47,6 +47,10 @@ sed -i 's#</Project>#<ItemGroup><ProjectReference Include="..\\LogicLayer\\Logic
 r=$(py "print(ss.uses_violations(D, 'Y', 'logic', ['DataLayer']))")
 ok "既存の違反があっても、無関係な層は違反なし ($r)" "$([ "$r" = "[]" ] && echo 1 || echo 0)"
 
+# 書き方の揺れ (末尾の / や ./) でも、検査をすり抜けない
+r=$(py "print(len(ss.uses_violations(D, 'X', 'data', ['LogicLayer/'])), len(ss.uses_violations(D, 'X', 'data', ['./LogicLayer'])))")
+ok "末尾の / や ./ のある名前も検査する ($r)" "$([ "$r" = "1 1" ] && echo 1 || echo 0)"
+
 # 配布先 (install.sh でコピーした場所) で、作成のスクリプトが solution_state / layer_rules を見つけられる
 bash "$ROOT/install/install.sh" --skills-dir "$T/skills" --skills-only >/dev/null 2>&1
 bad=""
