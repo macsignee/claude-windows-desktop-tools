@@ -132,5 +132,21 @@ PY
 )"
 done
 
+# ---------------------------------------------------------------- --uses の向きの検査 (2.110.0)
+D="$T/DirApp"; mkdir -p "$D"
+python3 "$NS" "$D" --type wpf --layers data,logic --tests none >/dev/null 2>&1
+out="$(python3 "$AP" "$D" BadData --kind data --uses LogicLayer)"; rc=$?
+ok "uses 向き: データ層が LogicLayer を --uses は rc=2・違反・何も作らない" "$([ $rc = 2 ] && [ "$(has "$out" '層の向きの違反')" = 1 ] && [ ! -e "$D/BadData" ] && [ ! -e "$D/BadData.Tests" ] && echo 1 || echo 0)"
+out="$(python3 "$AP" "$D" BadData --kind data --uses LogicLayer --dry-run)"; rc=$?
+ok "uses 向き: --dry-run でも rc=2" "$([ $rc = 2 ] && [ "$(has "$out" '層の向きの違反')" = 1 ] && [ ! -e "$D/BadData" ] && echo 1 || echo 0)"
+python3 "$AP" "$D" OkLogic --kind logic --uses DataLayer >/dev/null; rc=$?
+ok "uses 向き: ロジック層が DataLayer を --uses は rc=0 (正しい向き)" "$([ $rc = 0 ] && [ -f "$D/OkLogic/OkLogic.csproj" ] && echo 1 || echo 0)"
+out="$(python3 "$AP" "$D" Multi --kind data --uses LogicLayer --uses DataLayer)"; rc=$?
+ok "uses 向き: 複数の --uses のうち、違反だけを報告 (rc=2)" "$([ $rc = 2 ] && [ "$(has "$out" 'LogicLayer (logic)')" = 1 ] && [ "$(has "$out" 'DataLayer (data)')" = 0 ] && echo 1 || echo 0)"
+python3 "$AP" "$D" Lib1 --kind lib --uses LogicLayer >/dev/null; rc=$?
+ok "uses 向き: 名前に役割の語がない lib は other なので止めない (rc=0)" "$([ $rc = 0 ] && [ -f "$D/Lib1/Lib1.csproj" ] && echo 1 || echo 0)"
+out="$(python3 "$AP" "$D" BadData --kind data --uses LogicLayer --tests-only)"
+ok "uses 向き: --tests-only は検査しない (違反の文言が出ない)" "$([ "$(has "$out" '層の向きの違反')" = 0 ] && echo 1 || echo 0)"
+
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]
