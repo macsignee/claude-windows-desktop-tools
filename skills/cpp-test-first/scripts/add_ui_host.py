@@ -28,9 +28,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import add_layer as AL  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'add-project', 'scripts'))
+from layer_rules import is_ui_name  # noqa: E402  (層の規則は add-project/scripts/layer_rules.py)
 
 DLG_ID = {'IDD_GREETING_DIALOG': 3001, 'IDC_GREETING_NAME_EDIT': 3002, 'IDC_GREETING_TEXT': 3003, 'IDC_GREETING_CLEAR_BUTTON': 3004, 'IDC_GREETING_ERROR_TEXT': 3005}
-UI_WORDS = ('ui', 'view', 'views', 'dialog', 'dialogs')     # mfc_check.py の、画面を持つ層の名前の語と、同じ
 EMPTY_TEXT = '名前を入力してください'
 
 
@@ -737,7 +738,7 @@ def main():
     for n in (ui, host):
         if not ident.match(n):
             die(f'名前が不正 (英数字と _ のみ、先頭は英字か _): {n}')
-    if 'viewmodel' in ui.lower() or not any(t.lower() in UI_WORDS for t in re.findall(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+', ui)):
+    if not is_ui_name(ui):
         print(f'NOTE: {ui} の名前に Ui / View / Dialog の語がないので、mfc-check は、ライブラリの GUI (LAY001) を、指摘する。--ui {ui} で、画面を持つ層として、指定する')
     if re.search(r'Tests?$', ui) or re.search(r'Tests?$', host):
         die('名前が Test で終わるものは、使えない (ウォッチャーが、テストとして実行する)')
