@@ -231,6 +231,22 @@ def ref_issues(projects):
     return out
 
 
+def uses_violations(sln_dir, new_name, new_role, uses):
+    """新しい層 (役割 new_role) が --uses で参照する名前の、層の向きの違反のメッセージ (なければ [])。
+    既存の違反は見ない。ソリューションにない名前・順位のない役割 (other / test ほか) の相手は、検査しない。"""
+    projects = scan(sln_dir)
+    settings = claude_settings(sln_dir)
+    main_name, _ = main_of(projects, settings)
+    assign_roles(projects, main_name, settings)
+    out = []
+    for u in uses:
+        q = projects.get(u)
+        if q and is_upward_ref(new_role, q['role']):
+            out.append(f'層の向きの違反: {new_name} ({new_role}) は、上の層 {u} ({q["role"]}) を --uses できない '
+                       '(メイン → 画面 → ViewModel → ロジック → データ。下の層は、上の層を参照しない)')
+    return out
+
+
 def suggest_refs(projects):
     """どこからも参照されていない層 (data / logic / viewmodel / ui / other) と、参照するのが自然なプロジェクト。
     使う側は、同じ言語から選ぶ (C++ と C# の間の参照は、add_reference.py が断るので、提案しない)。"""
