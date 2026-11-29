@@ -277,6 +277,19 @@ run_al "$SD1" SlashData --tests none --uses LogicLayer/ --role data >"$WORK/d6.t
 [ $rc -eq 2 ] && [ ! -e "$SD1/SlashData" ] && ok "向き: --uses LogicLayer/ (末尾の /) も止める" || ng "向き: --uses LogicLayer/ (末尾の /) も止める"
 grep -q -- '--role' "$WORK/d1.txt" && ok "向き: エラー文が --role (役割を渡す方法) を案内する" || ng "向き: エラー文が --role (役割を渡す方法) を案内する"
 
+# 2.110.1: 既存の層への違反の --uses は rc 3 (すでに存在する) / --tests-only と --role の併用は rc 2 / add-project がなくても落ち方が分かる
+run_al "$SD1" LogicLayer --tests none --uses DataLayer --role data >/dev/null 2>&1
+run_al "$SD1" DataLayer --tests none --uses LogicLayer --role data >"$WORK/e1.txt" 2>&1; rc=$?
+[ $rc -eq 3 ] && ok "既存の層 + 違反の --uses -> rc 3 (すでに存在する)" || ng "既存の層 + 違反の --uses -> rc 3 (rc=$rc)"
+run_al "$SD1" DataLayer --tests-only --role logic >"$WORK/e2.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q -- '--role' "$WORK/e2.txt" && ok "--tests-only と --role の併用 -> rc 2" || ng "--tests-only と --role の併用 -> rc 2 (rc=$rc)"
+ND="$WORK/nodist"; mkdir -p "$ND"; cp -r "$REPO/skills/cpp-test-first" "$ND/"
+SD2="$WORK/dir2"; make_sln "$SD2"
+python3 "$ND/cpp-test-first/scripts/add_layer.py" "$SD2" DataLayer --tests none --gtest vcpkg >"$WORK/e3.txt" 2>&1; rc=$?
+[ $rc -eq 0 ] && ! grep -q Traceback "$WORK/e3.txt" && ok "add-project なし: --uses なしの作成は成功" || ng "add-project なし: --uses なしの作成は成功 (rc=$rc)"
+python3 "$ND/cpp-test-first/scripts/add_layer.py" "$SD2" LogicLayer --tests none --uses DataLayer --gtest vcpkg >"$WORK/e4.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q 'add-project' "$WORK/e4.txt" && ! grep -q Traceback "$WORK/e4.txt" && [ ! -e "$SD2/LogicLayer" ] && ok "add-project なし: --uses ありは、案内して rc 2" || ng "add-project なし: --uses ありは、案内して rc 2 (rc=$rc)"
+
 echo
 if [ "$fail" -eq 0 ]; then echo "すべて OK"; else echo "失敗あり"; fi
 exit "$fail"

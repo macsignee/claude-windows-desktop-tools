@@ -242,6 +242,10 @@ def uses_violations(sln_dir, new_name, new_role, uses):
     for u in uses:
         u = os.path.normpath(u)     # LogicLayer/ や ./LogicLayer でも、すり抜けない
         q = projects.get(u)
+        if q is None:       # 大文字小文字を区別しないファイルシステム (/mnt/c) での、綴りの違い
+            q = next((v for k, v in projects.items() if k.lower() == u.lower()), None)
+            if q:
+                u = next(k for k in projects if k.lower() == u.lower())
         if q and is_upward_ref(new_role, q['role']):
             out.append(f'層の向きの違反: {new_name} ({new_role}) は、上の層 {u} ({q["role"]}) を --uses できない '
                        '(メイン → 画面 → ViewModel → ロジック → データ。下の層は、上の層を参照しない)')

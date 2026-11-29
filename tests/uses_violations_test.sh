@@ -51,6 +51,10 @@ ok "既存の違反があっても、無関係な層は違反なし ($r)" "$([ "
 r=$(py "print(len(ss.uses_violations(D, 'X', 'data', ['LogicLayer/'])), len(ss.uses_violations(D, 'X', 'data', ['./LogicLayer'])))")
 ok "末尾の / や ./ のある名前も検査する ($r)" "$([ "$r" = "1 1" ] && echo 1 || echo 0)"
 
+# 大文字小文字を区別しないファイルシステム (/mnt/c) での綴りの違いも、すり抜けない
+r=$(py "print(len(ss.uses_violations(D, 'X', 'data', ['logiclayer'])))")
+ok "綴りの大文字小文字が違う名前も検査する ($r)" "$([ "$r" = "1" ] && echo 1 || echo 0)"
+
 # 配布先 (install.sh でコピーした場所) で、作成のスクリプトが solution_state / layer_rules を見つけられる
 bash "$ROOT/install/install.sh" --skills-dir "$T/skills" --skills-only >/dev/null 2>&1
 bad=""
