@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# layer_rules_test.sh - skills/add-project/scripts/layer_rules.py (層の規則の共有) を確かめる。
+set -u
+export LC_ALL=C
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SD="$ROOT/skills/add-project/scripts"
+pass=0; fail=0
+ok() { if [ "$2" = 1 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
+
+# py <式>: layer_rules を lr として import して式を実行する
+py() { SD="$SD" python3 -B -I -c "
+import os, sys
+sys.path.insert(0, os.environ['SD'])
+import layer_rules as lr
+$1
+" 2>&1; }
+
+r=$(py "print(lr.RANK, lr.UI_WORDS)")
+ok "RANK と UI_WORDS ($r)" "$([ "$r" = "{'main': 0, 'ui': 1, 'viewmodel': 2, 'logic': 3, 'data': 4} ('ui', 'view', 'views', 'dialog', 'dialogs')" ] && echo 1 || echo 0)"
+
+r=$(py "print([lr.role_of_name(n) for n in ('LogicLayer','DataLayer','ViewModels','MyViewModelHelper','GreetingDialog','UiLayer','Core','ViewManager')])")
+ok "role_of_name ($r)" "$([ "$r" = "['logic', 'data', 'viewmodel', 'viewmodel', 'ui', 'ui', 'other', 'ui']" ] && echo 1 || echo 0)"
+
+r=$(py "print(lr.is_ui_name('ViewModels'), lr.is_ui_name('GreetingView'), lr.is_ui_name('Core'))")
+ok "is_ui_name: ViewModel は画面の層でない ($r)" "$([ "$r" = "False True False" ] && echo 1 || echo 0)"
+
+r=$(py "print([lr.is_upward_ref(a, b) for a, b in (('data','logic'),('logic','data'),('logic','logic'),('data','main'),('main','data'),('ui','main'),('other','main'),('lib','main'),('test','logic'))])")
+ok "is_upward_ref ($r)" "$([ "$r" = "[True, False, False, True, False, True, False, False, False]" ] && echo 1 || echo 0)"
+
+echo "PASS=$pass FAIL=$fail"
+[ "$fail" = 0 ]
