@@ -49,6 +49,18 @@ def die(msg, code=2):
     sys.exit(code)
 
 
+def check_uses_direction(sln_dir, name, kind, uses):
+    """--uses の、層の向きの違反 (下の層が上の層を参照) を、書く前に止める。規則は add-project の layer_rules.py / solution_state.py。
+    新しい層の役割: data / logic / viewmodel はそのまま、lib は名前から。presenter / screenmodel は検査しない。"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'add-project', 'scripts'))
+    import layer_rules
+    import solution_state
+    role = kind if kind in ('data', 'logic', 'viewmodel') else (layer_rules.role_of_name(name) if kind == 'lib' else 'other')
+    bad = solution_state.uses_violations(sln_dir, name, role, uses)
+    if bad:
+        die('\n'.join(bad) + '\n何も書いていない。--uses を、下の層だけにする。この層の役割が違うなら、--kind (data / logic / viewmodel) で渡す (--kind lib は、名前に Data / Logic を含むと、その役割として検査する)')
+
+
 def new_guid():
     return '{' + str(uuid.uuid4()).upper() + '}'
 
@@ -1524,6 +1536,8 @@ def main():
     for u in a.uses:
         if not os.path.isfile(os.path.join(sln_dir, u, f'{u}.csproj')):
             die(f'--uses のプロジェクトが見つからない: {u}/{u}.csproj')
+    if not a.tests_only:
+        check_uses_direction(sln_dir, a.name, a.kind, a.uses)
     root_ns = a.namespace or default_namespace(sln)
 
     files, projects = {}, []

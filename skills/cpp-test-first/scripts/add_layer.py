@@ -2,7 +2,7 @@
 """add_layer.py - ソリューションに、「DLL プロジェクト」と、(必要なら) 「対応するテスト exe (GoogleTest)」を追加する。
 
 Usage: python3 add_layer.py <SLN_DIR> <Name> [--kind dll|lib|mfc-lib|mfc-ext-dll|mfc-std-dll] [--tests none|gtest] [--tests-only] [--namespace NS] [--uses OTHER ...]
-                            [--toolset v145] [--dry-run]
+                            [--role data|logic|other] [--toolset v145] [--dry-run]
 
   SLN_DIR      .sln または .slnx があるフォルダ (Claude Code を起動したフォルダ)
   Name         DLL のプロジェクト名 (例: DataLayer)。テストは <Name>Test になる
@@ -20,7 +20,10 @@ Usage: python3 add_layer.py <SLN_DIR> <Name> [--kind dll|lib|mfc-lib|mfc-ext-dll
                (packages\\ に旧 NuGet 方式のテストがあるソリューションは、そのまま使える。新しいテストは vcpkg 方式で作り、注意の行 (NOTE) を出す)
   --namespace  C++ の名前空間 (既定: ソリューション名の、大文字の頭文字を、小文字にしたもの。例: ThreeLayerSample -> tls)
   --uses       この DLL が、ヘッダ (インターフェース) を参照する、別のプロジェクトのフォルダ名 (複数可)。
-               インクルードパスに追加するだけで、リンクはしない (例: ロジック DLL が --uses DataLayer)
+               インクルードパスに追加するだけで、リンクはしない (例: ロジック DLL が --uses DataLayer)。
+               下の層が上の層を --uses すると (例: データ層が LogicLayer)、何も書かずに止まる (終了コード 2。メイン → 画面 → ViewModel → ロジック → データ)
+  --role       この層の役割 (data / logic / other)。--uses の向きの検査に使う。既定は、名前から (Data / Logic を含めば data / logic、それ以外は other)。
+               other は検査しない。名前に役割の語がない層 (例: ExtLayer) は、ここで指定する
   --toolset    PlatformToolset (既定: 既存の .vcxproj から検出。なければ v145)
   --dry-run    何も書かず、行う内容だけを表示する
 
@@ -139,6 +142,20 @@ GTEST_NUGET_REMOVED = ('--gtest nuget / --gtest-from (旧 NuGet 方式) は、v2
 def die(msg, code=2):
     print(f'ERROR: {msg}')
     sys.exit(code)
+
+
+def check_uses_direction(sln_dir, name, role, uses):
+    """--uses の、層の向きの違反 (下の層が上の層を参照) を、書く前に止める。規則は add-project の layer_rules.py / solution_state.py。
+    役割 (role) の既定は、名前から。data / logic 以外 (other・画面・ViewModel) は検査しない。"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'add-project', 'scripts'))
+    import layer_rules
+    import solution_state
+    role = role or layer_rules.role_of_name(name)
+    if role not in ('data', 'logic'):
+        return
+    bad = solution_state.uses_violations(sln_dir, name, role, uses)
+    if bad:
+        die('\n'.join(bad) + '\n何も書いていない。--uses を、下の層だけにする。この層の役割が違うなら、--role (data / logic / other) で渡す (名前に Data / Logic を含むと、その役割として検査する)')
 
 
 def new_guid():
@@ -1195,6 +1212,7 @@ def main():
     ap.add_argument('--kind', choices=['dll', 'lib', 'mfc-lib', 'mfc-ext-dll', 'mfc-std-dll'], default='dll')
     ap.add_argument('--namespace')
     ap.add_argument('--uses', nargs='*', default=None)
+    ap.add_argument('--role', choices=['data', 'logic', 'other'])
     ap.add_argument('--toolset')
     ap.add_argument('--gtest-from')
     ap.add_argument('--gtest', choices=['auto', 'vcpkg', 'source', 'nuget'], default='auto')
@@ -1243,6 +1261,7 @@ def main():
         for u in uses:
             if not os.path.isdir(os.path.join(sln_dir, u)):
                 die(f'--uses のフォルダがない: {u}')
+        check_uses_direction(sln_dir, a.name, a.role, uses)
         names = (a.name, test) if a.tests == 'gtest' else (a.name,)
         for d in names:
             if os.path.exists(os.path.join(sln_dir, d)):

@@ -252,6 +252,31 @@ S10="$WORK/sln10"; make_sln "$S10"; python3 "$SCRIPT" "$S10" StdData --kind mfc-
 python3 "$SCRIPT" "$S10" StdData --tests-only --gtest vcpkg >/dev/null 2>&1
 check "--tests-only: 標準 DLL のテスト exe は、MFC なし" bash -c "[ -f '$S10/StdDataTest/StdDataTest.vcxproj' ] && ! grep -q 'UseOfMfc' '$S10/StdDataTest/StdDataTest.vcxproj'"
 
+# --uses の向きの検査 (2.110.0)
+SD1="$WORK/dir1"; make_sln "$SD1"
+run_al "$SD1" DataLayer --tests none >/dev/null 2>&1
+run_al "$SD1" LogicLayer --tests none --uses DataLayer >/dev/null 2>&1
+run_al "$SD1" BadData --tests none --uses LogicLayer --role data >"$WORK/d1.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q '層の向きの違反' "$WORK/d1.txt" && [ ! -e "$SD1/BadData" ] && ok "向き: --role data が LogicLayer を --uses -> rc 2・何も作らない" || ng "向き: --role data が LogicLayer を --uses -> rc 2・何も作らない"
+run_al "$SD1" MoreData --tests none --uses LogicLayer >"$WORK/d2.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q '層の向きの違反' "$WORK/d2.txt" && ok "向き: 名前に Data -> data として検査 (rc 2)" || ng "向き: 名前に Data -> data として検査 (rc 2)"
+run_al "$SD1" BadData --tests none --uses LogicLayer --role data --dry-run >"$WORK/d3.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && [ ! -e "$SD1/BadData" ] && ok "向き: --dry-run でも rc 2・何も作らない" || ng "向き: --dry-run でも rc 2・何も作らない"
+run_al "$SD1" OkLogic --tests none --uses DataLayer --role logic >/dev/null 2>&1; rc=$?
+[ $rc -eq 0 ] && [ -f "$SD1/OkLogic/OkLogic.vcxproj" ] && ok "向き: ロジックが DataLayer を --uses -> rc 0 (正しい向き)" || ng "向き: ロジックが DataLayer を --uses -> rc 0 (正しい向き)"
+run_al "$SD1" Free --tests none --uses LogicLayer --role other >/dev/null 2>&1; rc=$?
+[ $rc -eq 0 ] && [ -f "$SD1/Free/Free.vcxproj" ] && ok "向き: --role other は止めない (rc 0)" || ng "向き: --role other は止めない (rc 0)"
+run_al "$SD1" Core --tests none --uses LogicLayer >/dev/null 2>&1; rc=$?
+[ $rc -eq 0 ] && [ -f "$SD1/Core/Core.vcxproj" ] && ok "向き: 名前に役割の語がない層は other で、止めない (rc 0)" || ng "向き: 名前に役割の語がない層は other で、止めない (rc 0)"
+run_al "$SD1" Multi --tests none --uses DataLayer LogicLayer --role data >"$WORK/d4.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q 'LogicLayer (logic)' "$WORK/d4.txt" && ! grep -q 'DataLayer (data)' "$WORK/d4.txt" && ok "向き: 複数の --uses のうち、違反だけを報告" || ng "向き: 複数の --uses のうち、違反だけを報告"
+run_al "$SD1" DataLayer --tests-only --uses LogicLayer >"$WORK/d5.txt" 2>&1
+! grep -q '層の向きの違反' "$WORK/d5.txt" && ok "向き: --tests-only は検査しない" || ng "向き: --tests-only は検査しない"
+
+run_al "$SD1" SlashData --tests none --uses LogicLayer/ --role data >"$WORK/d6.txt" 2>&1; rc=$?
+[ $rc -eq 2 ] && [ ! -e "$SD1/SlashData" ] && ok "向き: --uses LogicLayer/ (末尾の /) も止める" || ng "向き: --uses LogicLayer/ (末尾の /) も止める"
+grep -q -- '--role' "$WORK/d1.txt" && ok "向き: エラー文が --role (役割を渡す方法) を案内する" || ng "向き: エラー文が --role (役割を渡す方法) を案内する"
+
 echo
 if [ "$fail" -eq 0 ]; then echo "すべて OK"; else echo "失敗あり"; fi
 exit "$fail"
