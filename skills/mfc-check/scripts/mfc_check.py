@@ -892,13 +892,8 @@ def check_ui_ids(p, rcinfo):
                     seen[cid] = c["line"]
 
 
-UI_WORDS = ("ui", "view", "views", "dialog", "dialogs")   # 名前に、この語を含む DLL は、画面を持つ層 (UI DLL) として扱う
-
-
-def is_ui_name(name):
-    if "viewmodel" in name.lower():   # ViewModel は 'View' を含むが、画面の層ではない (solution_state.py と同じ規則)
-        return False
-    return any(t.lower() in UI_WORDS for t in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", name))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "add-project", "scripts"))
+from layer_rules import is_ui_name, is_upward_ref  # noqa: E402,F401  (層の規則は add-project/scripts/layer_rules.py。名前に UI の語を含む DLL は、画面を持つ層)
 
 
 def check_layering(projects, logic_names, data_names, ui_names=()):
@@ -926,8 +921,7 @@ def check_layering(projects, logic_names, data_names, ui_names=()):
             if q is None:
                 continue
             Q = layer(q)
-            bad = (L == "data" and Q in ("logic", "main", "ui")) or (L == "logic" and Q in ("main", "ui")) \
-                or (L in ("lib", "logic", "data", "ui") and Q == "main")
+            bad = (L == "lib" and Q == "main") or is_upward_ref(L, Q)   # lib は順位を持たない。main を参照する違反だけ、ここで見る
             if bad:
                 pr.add("LAY003", "error", f"{pr.name} ({L}) が {q.name} ({Q}) を参照している (UI → ロジック → データの向きに反する)",
                        pr.name + ".vcxproj")
