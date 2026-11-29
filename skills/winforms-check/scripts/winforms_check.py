@@ -189,7 +189,10 @@ def load_project(csproj, root):
 
 
 # ------------------------------------------------------------------ 層の判定
-RANK = {"data": 0, "logic": 1, "ui": 2}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "add-project", "scripts"))
+from layer_rules import is_upward_ref  # noqa: E402  (層の規則は add-project/scripts/layer_rules.py)
+# この検査の層の名前 -> layer_rules の役割 (ui は、アプリの exe なので main)
+LAYER_MAP = {"ui": "main", "logic": "logic", "data": "data"}
 
 
 def layer_of(pr, names):
@@ -373,11 +376,11 @@ def check_layering(projects, names):
             check_code_rules(pr)
         if L in ("logic", "data") and (pr.use_wf or pr.use_wpf or "-windows" in pr.tfm):
             pr.add("WFL001", "error", f"{L} 層の {pr.name} が、Windows / WinForms に依存している (UseWindowsForms / TargetFramework {pr.tfm or '?'}。net8.0 などの、Windows 非依存にする)", pr.rel(pr.csproj) if pr.csproj else None)
-        if L in RANK:
+        if L in LAYER_MAP:
             for ref in pr.refs:
                 q = by.get(ref)
                 Q = layer_of(q, names) if q else None
-                if q and Q in RANK and RANK[L] < RANK[Q]:
+                if q and Q in LAYER_MAP and is_upward_ref(LAYER_MAP[L], LAYER_MAP[Q]):
                     pr.add("WFL003", "error", f"{pr.name} ({L}) が {q.name} ({Q}) を参照している (アプリ → ロジック → データの向きに反する)", pr.rel(pr.csproj) if pr.csproj else None)
         for path, raw, code, des in pr.cs:
             if L in ("logic", "data"):

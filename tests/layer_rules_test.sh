@@ -41,5 +41,22 @@ def new(L, Q):
 print([(a, b) for a in roles for b in roles if old(a, b) != new(a, b)])")
 ok "mfc_check の行列と同じ結果 ($r)" "$([ "$r" = "[]" ] && echo 1 || echo 0)"
 
+# wpf_check / winforms_check の旧い比較と、対応づけを通した is_upward_ref が、全組み合わせで同じ
+r=$(py "
+def cmp_old(rank, a, b):
+    return rank[a] < rank[b]
+wpf_rank = {'data': 0, 'logic': 1, 'vm': 2, 'ui': 3}
+wpf_map = {'ui': 'main', 'vm': 'viewmodel', 'logic': 'logic', 'data': 'data'}
+wf_rank = {'data': 0, 'logic': 1, 'ui': 2}
+wf_map = {'ui': 'main', 'logic': 'logic', 'data': 'data'}
+bad = []
+for rank, m in ((wpf_rank, wpf_map), (wf_rank, wf_map)):
+    for a in rank:
+        for b in rank:
+            if cmp_old(rank, a, b) != lr.is_upward_ref(m[a], m[b]):
+                bad.append((a, b))
+print(bad)")
+ok "wpf・winforms の比較と同じ結果 ($r)" "$([ "$r" = "[]" ] && echo 1 || echo 0)"
+
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]
