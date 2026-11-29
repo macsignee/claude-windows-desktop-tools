@@ -27,5 +27,19 @@ ok "is_ui_name: ViewModel は画面の層でない ($r)" "$([ "$r" = "False True
 r=$(py "print([lr.is_upward_ref(a, b) for a, b in (('data','logic'),('logic','data'),('logic','logic'),('data','main'),('main','data'),('ui','main'),('other','main'),('lib','main'),('test','logic'))])")
 ok "is_upward_ref ($r)" "$([ "$r" = "[True, False, False, True, False, True, False, False, False]" ] && echo 1 || echo 0)"
 
+# mfc_check の旧い向きの行列と、新しい式 ((lib → main) または is_upward_ref) が、全役割の組み合わせで同じ
+r=$(py "
+roles = ('main', 'ui', 'logic', 'data', 'lib', 'test')
+def old(L, Q):
+    if L == 'test' or Q == 'test':
+        return False
+    return (L == 'data' and Q in ('logic', 'main', 'ui')) or (L == 'logic' and Q in ('main', 'ui')) or (L in ('lib', 'logic', 'data', 'ui') and Q == 'main')
+def new(L, Q):
+    if L == 'test' or Q == 'test':
+        return False
+    return (L == 'lib' and Q == 'main') or lr.is_upward_ref(L, Q)
+print([(a, b) for a in roles for b in roles if old(a, b) != new(a, b)])")
+ok "mfc_check の行列と同じ結果 ($r)" "$([ "$r" = "[]" ] && echo 1 || echo 0)"
+
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]
