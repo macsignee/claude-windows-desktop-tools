@@ -2,6 +2,13 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.109.1] 2026-11-29 (層の規則を layer_rules.py に集めた。**挙動は変えない**)
+
+- **きっかけ:** 「どの層が、どの層を参照してよいか」の定義が、5 か所に散らばっていた (`solution_state.py`、`mfc_check.py`、`wpf_check.py`、`winforms_check.py`、`add_ui_host.py`。後者は、複製を、コメントで手で同期していた)。規則を変えるとき 5 か所を直す必要があり、作成時に向きを検査する案も、この構造では複製か Skill をまたぐ依存になる。
+- **変えたこと:** `skills/add-project/scripts/layer_rules.py` を新設。役割の語 (`UI_WORDS`、`split_words`、`is_ui_name`、`role_of_name`)、順位 (`RANK`)、上の層への参照の判定 (`is_upward_ref`) を、ここに 1 つだけ持つ。5 つのスクリプトが、これを読む。`solution_state.py` の公開名 (`RANK` ほか) は同じ。`mfc_check.py` の `lib` が `main` を参照する違反だけ、`mfc_check.py` に残した。`wpf_check.py` / `winforms_check.py` は、自分の層の名前を、`ui` → `main`、`vm` → `viewmodel` に対応づけて呼ぶ。検査の出力 (ID・重大度・文言・行) は、同じ。
+- **確認:** 既存のテストは、書き換えずに、すべて通った。`tests/layer_rules_test.sh` (新規 8 件) が、`mfc_check` の旧い行列 (6×6)、WPF (4×4)、WinForms (3×3) の旧い比較と、すべての組み合わせで同じ結果になること、定義が 1 か所だけであること、配布先からも `layer_rules` を読めることを固定する。
+- **配布:** `install.sh --skills-only`。**`mfc-check`・`wpf-check`・`winforms-check`・`cpp-test-first` が、`add-project` に依存する** (`install.sh` は全部を配るので、全部配れば動く。個別に配るときは、`add-project` も一緒に)。
+
 ## [2.109.0] 2026-11-28 (仕様書の形式 2 (AC-n) を読めるようにした。**配布の順序: 先にこれを配る**)
 
 - **きっかけ:** 仕様書の具体例・境界値に、通し番号 `AC-n` (形式 2) を振る設計 (claude-spec-workflow 側)。古い読み側が形式 2 を読むと、`.cases.md` が静かに壊れる。

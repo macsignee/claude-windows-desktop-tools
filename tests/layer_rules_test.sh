@@ -58,5 +58,18 @@ for rank, m in ((wpf_rank, wpf_map), (wf_rank, wf_map)):
 print(bad)")
 ok "wpf・winforms の比較と同じ結果 ($r)" "$([ "$r" = "[]" ] && echo 1 || echo 0)"
 
+# 定義は、layer_rules.py の 1 か所だけ
+r=$(grep -rn "^UI_WORDS *=\|^RANK *=" "$ROOT/skills" --include=*.py | sed "s|$ROOT/||" | cut -d: -f1,3- | tr '\n' '|')
+ok "UI_WORDS・RANK の定義は layer_rules.py だけ ($r)" "$([ "$r" = "skills/add-project/scripts/layer_rules.py:UI_WORDS = ('ui', 'view', 'views', 'dialog', 'dialogs')|skills/add-project/scripts/layer_rules.py:RANK = {'main': 0, 'ui': 1, 'viewmodel': 2, 'logic': 3, 'data': 4}|" ] && echo 1 || echo 0)"
+
+# 配布先 (install.sh でコピーした場所) で、検査と作成のスクリプトが layer_rules を見つけられる
+T="${TMPDIR:-/tmp}/layerrules_$$"; mkdir -p "$T"; trap 'rm -rf "$T"' EXIT
+bash "$ROOT/install/install.sh" --skills-dir "$T/skills" --skills-only >/dev/null 2>&1
+bad=""
+for f in mfc-check/scripts/mfc_check.py wpf-check/scripts/wpf_check.py winforms-check/scripts/winforms_check.py cpp-test-first/scripts/add_ui_host.py add-project/scripts/solution_state.py; do
+    (cd / && python3 -B -I "$T/skills/$f" --help >/dev/null 2>&1) || bad="$bad $f"
+done
+ok "配布先から、layer_rules を読める (失敗:${bad:- なし})" "$([ -z "$bad" ] && [ -f "$T/skills/add-project/scripts/layer_rules.py" ] && echo 1 || echo 0)"
+
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]
