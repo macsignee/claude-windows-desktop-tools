@@ -27,8 +27,8 @@ import os
 import re
 import sys
 
-UI_WORDS = ('ui', 'view', 'views', 'dialog', 'dialogs')
-RANK = {'main': 0, 'ui': 1, 'viewmodel': 2, 'logic': 3, 'data': 4}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from layer_rules import UI_WORDS, RANK, split_words, role_of_name, is_upward_ref  # noqa: E402,F401  (層の規則は layer_rules.py。公開名は、そのまま)
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # Skill 群のフォルダ (このファイルの 3 つ上)。ホームでも、プロジェクトの .claude/skills でも、同じに求まる
 
 
@@ -37,24 +37,6 @@ def read_text(path):
         return open(path, encoding='utf-8-sig').read().replace('\r\n', '\n')
     except OSError:
         return ''
-
-
-def split_words(name):
-    return [w.lower() for w in re.findall(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+', name)]
-
-
-def role_of_name(name):
-    low = name.lower()
-    words = split_words(name)
-    if 'viewmodel' in low:          # ViewModels は 'View' を含むが、画面の層ではない (先に判定する)
-        return 'viewmodel'
-    if any(w in UI_WORDS for w in words):
-        return 'ui'
-    if 'logic' in low:
-        return 'logic'
-    if 'data' in low:
-        return 'data'
-    return 'other'
 
 
 def find_solutions(sln_dir):
@@ -244,7 +226,7 @@ def ref_issues(projects):
             continue
         for d in p['refs'] + p['uses']:
             q = projects.get(d)
-            if q and q['role'] in RANK and RANK[p['role']] > RANK[q['role']]:
+            if q and is_upward_ref(p['role'], q['role']):
                 out.append(f'{n} ({p["role"]}) が、上の層 {d} ({q["role"]}) を参照している')
     return out
 
