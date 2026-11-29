@@ -2,6 +2,14 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.110.0] 2026-11-29 (層を足すときの --uses の向きを、スクリプトが止める。**契約の変更**)
+
+- **きっかけ:** `add_layer.py` / `add_project.py` は、`--uses` に上の層を指定しても (例: データ層に `--uses LogicLayer`)、フォルダの存在しか確かめず、そのまま作った。違反は、あとで `solution_state.py` の `REF_ISSUES` で見つかり、直す手間が出た。`add_reference.py` は、参照を足すときに止めるので、作るときだけ、検査が抜けていた。「上の層を指定する依頼は、その場で指摘する」は、Claude への手順で、手順に頼る設計は破れる。
+- **変えたこと:** `solution_state.py` に `uses_violations(sln_dir, new_name, new_role, uses)` を足し、`add_layer.py` と `add_project.py` が、ファイルを作る前に呼ぶ (`--dry-run` でも)。違反は、すべて 1 回で報告し、`ERROR:` で終了コード 2、何も書かない。新しい層の役割は、.NET は `--kind` (`data` / `logic` / `viewmodel`。`lib` は名前から)、C++ は名前から、または新しい `--role data|logic|other`。検査しないもの: `--tests-only`、`presenter` / `screenmodel`、役割が `other` の層、ソリューションにない名前、順位のない役割の `--uses` 先、既存の違反。
+- **契約の変更:** (1) 終了コード 2 になる入力が増える (下の層が上の層を `--uses`)。(2) `add_layer.py` に `--role` が増える。
+- **確認:** 既存のテストは、書き換えずに、すべて通った。`tests/uses_violations_test.sh` (新規)、`add_project_test.sh` と `add_layer_test.sh` に追記 (先に Red を確認)。配布先からの動作も確かめる。
+- **配布:** `install.sh --skills-only`。**`cpp-test-first` と `csharp-test-first` が、`add-project` に依存する** (`install.sh` は全部を配るので、全部配れば動く。個別に配るときは、`add-project` も一緒に)。
+
 ## [2.109.1] 2026-11-29 (層の規則を layer_rules.py に集めた。**挙動は変えない**)
 
 - **きっかけ:** 「どの層が、どの層を参照してよいか」の定義が、5 か所に散らばっていた (`solution_state.py`、`mfc_check.py`、`wpf_check.py`、`winforms_check.py`、`add_ui_host.py`。後者は、複製を、コメントで手で同期していた)。規則を変えるとき 5 か所を直す必要があり、作成時に向きを検査する案も、この構造では複製か Skill をまたぐ依存になる。

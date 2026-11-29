@@ -53,7 +53,7 @@ python3 <このSkillのフォルダ>/scripts/solution_state.py "$SLN_DIR"
 - **C++ の層の役割の選択肢は、「データ」「ロジック」「画面 (UI)」「その他」。** 「画面 (UI)」を選ばれたら、層の追加ではなく、`ui-host` の流れ (`add_ui_host.py`) に進む (下の表の 3 行目。参照の向きの違反は、起きない: 画面の層が、ロジック層を使う向き)。ViewModel の役割は、.NET の層だけ。
 - **選択肢に、「やめる」と「進める」を混ぜない** (例: 「やめる (推奨)。ReportData2 の作成のみを進める」)。依頼を取り下げる選択肢は、何も作らないことだけを意味する。
 - **層の名前は、既定のままでよい** (`LogicLayer` / `DataLayer` / `ViewModels`。変更は、作成後にもできる。`DLL-LAYOUT.md`)。作るのは、ユーザーが望んだときだけ。
-- **参照の向きを守る:** メイン → 画面 → ViewModel → ロジック → データ。**下の層は、上の層を参照しない。** `--uses` に、上の層を指定する依頼は、その場で指摘する。
+- **参照の向きを守る:** メイン → 画面 → ViewModel → ロジック → データ。**下の層は、上の層を参照しない。** `--uses` に、上の層を指定する依頼は、その場で指摘する (`add_layer.py` / `add_project.py` も、何も書かずに止める。終了コード 2)。C++ の層で、名前に役割の語がないものは、`--role data|logic` で役割を渡す (`other` は、検査しない)。
 - **MFC 拡張 DLL (`mfc-ext-dll`) は、メインが MFC のときだけ。** MFC の DLL の選び方は、`cpp-test-first` の `DLL-LAYOUT.md`。
 - **MFC の静的ライブラリ (`mfc-lib`) は、MFC の exe (SDI・MDI・ダイアログ) と、MFC 標準 DLL (`mfc-std-dll`) から、参照できる** (`add_reference.py --from <exe か標準 DLL> --to <静的ライブラリ>`)。**参照する側は、`UseOfMfc=Dynamic`** (MFC なしの exe からは、断る。`mfc-check` の LIB001)。
 - **C++ のテスト (`gtest`) の入れ方** (`--gtest auto|vcpkg|source`) は、`new-solution` の「GoogleTest」と同じ。迷ったら `auto`。

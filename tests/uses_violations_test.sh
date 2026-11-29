@@ -47,5 +47,16 @@ sed -i 's#</Project>#<ItemGroup><ProjectReference Include="..\\LogicLayer\\Logic
 r=$(py "print(ss.uses_violations(D, 'Y', 'logic', ['DataLayer']))")
 ok "既存の違反があっても、無関係な層は違反なし ($r)" "$([ "$r" = "[]" ] && echo 1 || echo 0)"
 
+# 配布先 (install.sh でコピーした場所) で、作成のスクリプトが solution_state / layer_rules を見つけられる
+bash "$ROOT/install/install.sh" --skills-dir "$T/skills" --skills-only >/dev/null 2>&1
+bad=""
+for f in cpp-test-first/scripts/add_layer.py csharp-test-first/scripts/add_project.py; do
+    (cd / && python3 -B -I "$T/skills/$f" --help >/dev/null 2>&1) || bad="$bad $f"
+done
+R2="$T/Dist"; mkdir -p "$R2"
+python3 "$T/skills/new-solution/scripts/new_solution.py" "$R2/App" --type wpf --layers data,logic --tests none >/dev/null 2>&1
+out=$(cd / && python3 -B -I "$T/skills/csharp-test-first/scripts/add_project.py" "$R2/App" BadData --kind data --uses LogicLayer 2>&1); rc=$?
+ok "配布先から、作成のスクリプトが向きの違反を止める (失敗:${bad:- なし} rc=$rc)" "$([ -z "$bad" ] && [ $rc = 2 ] && [ "${out#*層の向きの違反}" != "$out" ] && echo 1 || echo 0)"
+
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]
