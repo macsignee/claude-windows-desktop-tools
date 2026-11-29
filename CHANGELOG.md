@@ -2,6 +2,14 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.110.1] 2026-11-29 (v2.110.0 のレビューで出た Minor の対応。**契約の変更 (終了コード・併用の禁止)**)
+
+- **きっかけ:** v2.110.0 のレビューの Minor 7 件のうち 6 件 (残る 1 件、新しい層が `CLAUDE.md` の明示した役割を使わない点は、設計どおりなので対応しない)。
+- **変えたこと:** (1) `add_layer.py` / `add_project.py`: 向きの検査を、「すでに存在する」の検査の後ろへ移した。すでにある層への違反の `--uses` は、2 でなく 3 になる。(2) `add_layer.py`: `--tests-only` と `--role` の併用は、黙って無視せず、終了コード 2。(3) `--uses` が空なら、向きの検査を呼ばない。`add-project` がないときは、traceback でなく、「add-project も一緒に配る」と案内して終了コード 2。(4) `solution_state.uses_violations`: 大文字小文字を区別しない `/mnt/c` での綴りの違い (`logiclayer`) も、検査する。(5) `cpp-test-first/DLL-LAYOUT.md` に `--role` の説明を足した。
+- **契約の変更:** 終了コードが 3 になる入力が増える。`--tests-only --role` が 2 になる。
+- **確認:** `add_layer_test.sh` (+4)、`add_project_test.sh` (+3)、`uses_violations_test.sh` (+1) を先に書いて落ちることを確かめ、直して通した。`add-project` なしの構成は、`cpp-test-first` / `csharp-test-first` だけをコピーして確かめる。
+- **配布:** `install.sh --skills-only`。
+
 ## [2.110.0] 2026-11-29 (層を足すときの --uses の向きを、スクリプトが止める。**契約の変更**)
 
 - **きっかけ:** `add_layer.py` / `add_project.py` は、`--uses` に上の層を指定しても (例: データ層に `--uses LogicLayer`)、フォルダの存在しか確かめず、そのまま作った。違反は、あとで `solution_state.py` の `REF_ISSUES` で見つかり、直す手間が出た。`add_reference.py` は、参照を足すときに止めるので、作るときだけ、検査が抜けていた。「上の層を指定する依頼は、その場で指摘する」は、Claude への手順で、手順に頼る設計は破れる。

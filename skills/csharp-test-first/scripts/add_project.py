@@ -52,9 +52,14 @@ def die(msg, code=2):
 def check_uses_direction(sln_dir, name, kind, uses):
     """--uses の、層の向きの違反 (下の層が上の層を参照) を、書く前に止める。規則は add-project の layer_rules.py / solution_state.py。
     新しい層の役割: data / logic / viewmodel はそのまま、lib は名前から。presenter / screenmodel は検査しない。"""
+    if not uses:
+        return
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'add-project', 'scripts'))
-    import layer_rules
-    import solution_state
+    try:
+        import layer_rules
+        import solution_state
+    except ImportError:
+        die("add-project が見つからない (--uses の向きの検査に必要)。csharp-test-first を個別に配るときは、add-project も一緒に配る")
     role = kind if kind in ('data', 'logic', 'viewmodel') else (layer_rules.role_of_name(name) if kind == 'lib' else 'other')
     bad = solution_state.uses_violations(sln_dir, name, role, uses)
     if bad:
@@ -1536,8 +1541,6 @@ def main():
     for u in a.uses:
         if not os.path.isfile(os.path.join(sln_dir, u, f'{u}.csproj')):
             die(f'--uses のプロジェクトが見つからない: {u}/{u}.csproj')
-    if not a.tests_only:
-        check_uses_direction(sln_dir, a.name, a.kind, a.uses)
     root_ns = a.namespace or default_namespace(sln)
 
     files, projects = {}, []
@@ -1555,6 +1558,7 @@ def main():
             die(f'すでに存在する: {a.name} (何も書いていない)', 3)
         if a.tests == 'mstest' and os.path.exists(os.path.join(sln_dir, f'{a.name}.Tests')):
             die(f'すでに存在する: {a.name}.Tests (何も書いていない)', 3)
+        check_uses_direction(sln_dir, a.name, a.kind, a.uses)   # 存在の検査 (rc 3) の後ろ。すでにある層への違反は、rc 3
         ns = layer_namespace(root_ns, a.kind, a.name)
         lg = new_guid()
         files = lib_files(a.name, ns, a.uses, a.tfm, a.kind)

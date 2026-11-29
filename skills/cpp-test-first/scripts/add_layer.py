@@ -147,9 +147,14 @@ def die(msg, code=2):
 def check_uses_direction(sln_dir, name, role, uses):
     """--uses の、層の向きの違反 (下の層が上の層を参照) を、書く前に止める。規則は add-project の layer_rules.py / solution_state.py。
     役割 (role) の既定は、名前から。data / logic 以外 (other・画面・ViewModel) は検査しない。"""
+    if not uses:
+        return
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'add-project', 'scripts'))
-    import layer_rules
-    import solution_state
+    try:
+        import layer_rules
+        import solution_state
+    except ImportError:
+        die("add-project が見つからない (--uses の向きの検査に必要)。cpp-test-first を個別に配るときは、add-project も一緒に配る")
     role = role or layer_rules.role_of_name(name)
     if role not in ('data', 'logic'):
         return
@@ -1226,6 +1231,8 @@ def main():
         die(f'プロジェクト名が不正 (英数字と _ のみ、先頭は英字か _): {a.name}')
     if a.tests_only and a.tests == 'none':
         die('--tests-only と --tests none は、同時に指定できない')
+    if a.tests_only and a.role:
+        die('--tests-only と --role は、同時に指定できない (--role は、新しい層の --uses の向きの検査だけに使う。何も書いていない)')
     sln_dir = os.path.abspath(a.sln_dir)
     if not os.path.isdir(sln_dir):
         die(f'フォルダがない: {sln_dir}')
@@ -1261,13 +1268,13 @@ def main():
         for u in uses:
             if not os.path.isdir(os.path.join(sln_dir, u)):
                 die(f'--uses のフォルダがない: {u}')
-        check_uses_direction(sln_dir, a.name, a.role, uses)
         names = (a.name, test) if a.tests == 'gtest' else (a.name,)
         for d in names:
             if os.path.exists(os.path.join(sln_dir, d)):
                 die(f'すでに存在する: {d} (何も書いていない)', 3)
             if registered(d):
                 die(f'ソリューションに、すでに登録されている: {d} (何も書いていない)', 3)
+        check_uses_direction(sln_dir, a.name, a.role, uses)   # 存在の検査 (rc 3) の後ろ。すでにある層への違反は、rc 3
         ns = a.namespace or default_namespace(sln)
         gmode, gstat, gfiles, gprojects, gguid = 'vcpkg', None, {}, [], None
         if a.tests == 'gtest':

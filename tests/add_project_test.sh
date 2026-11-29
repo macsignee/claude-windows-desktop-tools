@@ -150,5 +150,14 @@ ok "uses 向き: --tests-only は検査しない (違反の文言が出ない)" 
 out="$(python3 "$AP" "$D" MetadataStore --kind lib --uses LogicLayer)"; rc=$?
 ok "uses 向き: 名前に Data を含む lib の違反でも rc=2 で、エラー文が --kind を案内する" "$([ $rc = 2 ] && [ "$(has "$out" '--kind')" = 1 ] && [ ! -e "$D/MetadataStore" ] && echo 1 || echo 0)"
 
+# 2.110.1: 既存の層への違反の --uses は rc 3 / add-project がなくても落ち方が分かる
+out="$(python3 "$AP" "$D" DataLayer --kind data --uses LogicLayer)"; rc=$?
+ok "uses 向き: 既存の層 + 違反の --uses は rc=3 (すでに存在する)" "$([ $rc = 3 ] && echo 1 || echo 0)"
+ND="$T/nodist"; mkdir -p "$ND"; cp -r "$ROOT/skills/csharp-test-first" "$ND/"
+out="$(python3 "$ND/csharp-test-first/scripts/add_project.py" "$D" NoDistA --kind data --tests none)"; rc=$?
+ok "add-project なし: --uses なしの作成は成功" "$([ $rc = 0 ] && [ "$(has "$out" Traceback)" = 0 ] && echo 1 || echo 0)"
+out="$(python3 "$ND/csharp-test-first/scripts/add_project.py" "$D" NoDistB --kind logic --uses DataLayer --tests none 2>&1)"; rc=$?
+ok "add-project なし: --uses ありは、案内して rc=2" "$([ $rc = 2 ] && [ "$(has "$out" add-project)" = 1 ] && [ "$(has "$out" Traceback)" = 0 ] && [ ! -e "$D/NoDistB" ] && echo 1 || echo 0)"
+
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]
