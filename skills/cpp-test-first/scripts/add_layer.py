@@ -28,7 +28,7 @@ Usage: python3 add_layer.py <SLN_DIR> <Name> [--kind dll|lib|mfc-lib|mfc-ext-dll
   --dry-run    何も書かず、行う内容だけを表示する
 
 作るもの (すべて x64 の Debug / Release):
-  <Name>/<Name>.vcxproj, <Name>Api.h (公開マクロ), <Name>ModuleInfo.h/.cpp (ビルド確認用の、小さな公開関数)
+  <Name>/<Name>.vcxproj, <Name>Api.h (公開マクロ。MFC 拡張 DLL (--kind mfc-ext-dll) だけ、<Name>.h), <Name>ModuleInfo.h/.cpp (ビルド確認用の、小さな公開関数)
   <Name>Test/<Name>Test.vcxproj, main.cpp (vcpkg 方式のとき), Test<Name>ModuleInfo.cpp (ベースライン用の、1 件のテスト)
   ソリューション (.sln / .slnx) に、プロジェクトを追加する。
 テストを作るとき (--tests gtest):
@@ -614,7 +614,7 @@ def mfc_ext_files(name, ns, uses, toolset, dg):
     UseOfMfc=Dynamic、_AFXEXT (_USRDLL は付けない)、pch.h (pch.cpp が Create、dllmain.cpp が NotUsing)、dllmain.cpp の定型コード)。"""
     up = name.upper()
     use_inc = [f'$(ProjectDir)..\\{u}' for u in uses]
-    api = f'{name}Api.h'
+    api = f'{name}.h'     # 拡張 DLL の公開マクロ (__declspec(dllexport)) のヘッダーは、<モジュール名>.h (標準 DLL・通常の DLL は、<モジュール名>Api.h)
     info_h = f'{name}ModuleInfo.h'
     info_cpp = f'{name}ModuleInfo.cpp'
     func = f'{name}ModuleName'
