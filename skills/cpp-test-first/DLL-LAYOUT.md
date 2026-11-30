@@ -41,7 +41,7 @@ MFC を使わない、純粋な計算・ロジックだけの DLL を作る場�
    - ウォッチャーは、`<ソリューション>\<Platform>\<Configuration>\` の `*Test.exe` を探して実行する。
    - 実行時に、DLL がテスト exe と同じフォルダにないと、起動に失敗する。出力先をそろえれば、自然に満たされる。
    - ソリューション直下の `Directory.Build.props` で、`OutDir` / `IntDir` を設定するのが、簡単。`IntDir` は、プロジェクトごとに分ける (`$(SolutionDir)obj\$(ProjectName)\...`)。
-2. **DLL の公開マクロ:** DLL ごとに `<Name>Api.h` を持つ。
+2. **DLL の公開マクロ:** DLL ごとに `<Name>Api.h` を持つ (**MFC 拡張 DLL (`--kind mfc-ext-dll`) だけ、`<Name>.h`** (v2.113.0。標準 DLL・通常の DLL は `<Name>Api.h` のまま))。
    ```cpp
    #ifdef LOGICLAYER_EXPORTS
    #define LOGICLAYER_API __declspec(dllexport)

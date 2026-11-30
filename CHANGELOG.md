@@ -2,6 +2,15 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.113.0] 2026-12-01 (MFC 拡張 DLL の、公開マクロのヘッダーの名前を `<モジュール名>.h` にした。**生成物の変更**)
+
+- **きっかけ:** MFC 拡張 DLL (`--kind mfc-ext-dll`) の、`__declspec(dllexport)` のマクロを持つヘッダーが、`<モジュール名>Api.h` だった。`<モジュール名>.h` にしたい、という要望。
+- **変えたこと:** `add_layer.py` の `mfc_ext_files` が、拡張 DLL の公開マクロのヘッダーを、`<Name>Api.h` ではなく `<Name>.h` で生成する (中身 (`<NAME>_API`、`AFX_EXT_CLASS` の注意、`<afxwin.h>` の注意、C4251・C4275 の抑止) は、同じ)。`<Name>ModuleInfo.h` の `#include`、`.vcxproj` と `.filters` の項目も、`<Name>.h` になる。`add_ui_host.py` の、既存の層の検出 (`api`) も、拡張 DLL の `<Name>.h` を見る。`DLL-LAYOUT.md` を更新。
+- **変えていないこと:** 標準 DLL (`--kind mfc-std-dll`)・通常の DLL (`--kind dll`) は、`<Name>Api.h` のまま。静的ライブラリには、公開マクロがない。
+- **契約の変更:** 拡張 DLL を新しく生成したときの、ファイル名が変わる (`<Name>Api.h` → `<Name>.h`)。**すでに生成したソリューションは、影響しない** (手で直さなくてよい)。
+- **確認:** `tests/add_layer_test.sh` に、4 件を先に書いて落ちることを確かめ、実装して通した (`<Name>.h` がある・`<Name>Api.h` がない・マクロと注意が入っている・`ModuleInfo.h` の `#include`・`.vcxproj` と `.filters` の項目)。`add_ui_host_test.sh` (拡張 DLL の UI 層)・`add_project_skill_test.sh`・`new_solution(s)_test.sh`・`mfc_check_test.sh` は、変更なしで通る。**生成したコードのビルドは、この環境ではできていない** (実機で、拡張 DLL を含むソリューションを生成して、確かめる必要がある)。
+- **配布:** `install.sh --skills-only` (`cpp-test-first`)。
+
 ## [2.112.0] 2026-11-30 (MFC のダイアログと画面モデルのひな形を、手引き (docs/SCREEN-MODEL-HOWTO.md) の形に合わせた。**生成物の変更**)
 
 - **きっかけ:** 手引き (PR #317・#318) で、MFC のダイアログの標準を、「標準の DDX (`DDX_Text`、`CString`) を主軸にし、DDV は使わない。入力欄の `EN_CHANGE` で `UpdateData(TRUE)` → `SaveToModel`、出力のコントロールだけを更新する」と決めた。生成されるひな形は、まだ、全コントロールを書き換える形 (`ApplyControls`) で、入力も `GetDlgItemText` だった。

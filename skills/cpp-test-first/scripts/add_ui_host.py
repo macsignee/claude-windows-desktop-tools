@@ -138,7 +138,7 @@ def logic_info(sln_dir, sln_path, logic_arg):
     mfc_std = (not lib) and '_USRDLL' in vtext and '_AFXEXT' not in vtext and 'UseOfMfc' in vtext
     ns = info['ns'] or AL.default_namespace(sln_path)
     return {'name': name, 'guid': info['guid'], 'ns': ns, 'lib': lib, 'mfc_std': mfc_std,
-            'api': os.path.isfile(os.path.join(sln_dir, name, f'{name}Api.h')),
+            'api': os.path.isfile(os.path.join(sln_dir, name, f'{name}Api.h')) or ('_AFXEXT' in vtext and os.path.isfile(os.path.join(sln_dir, name, f'{name}.h'))),   # 公開マクロのヘッダー (MFC 拡張 DLL は <名前>.h)
             'pch': os.path.isfile(os.path.join(sln_dir, name, 'pch.h')),
             'test': name + 'Test' if os.path.isfile(os.path.join(sln_dir, name + 'Test', f'{name}Test.vcxproj')) else None}
 
