@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import xml.sax
 
 GUIDELINE_VERSION = "2.10"
@@ -33,6 +34,8 @@ RULES = {
     "UIG-CTL091": ("UI-CTL-091", "warning", "破壊的な操作のボタンが、既定のボタンになっている"),
     "UIG-CTL024": ("UI-CTL-024", "warning", "パスワードなどの機密値の入力欄と思われるものが、伏せ字になっていない"),
     "UIG-LAY007": ("UI-LAY-007", "info", "既定のボタンが、1 つの画面に複数ある"),
+    "UIG-LAY006": ("UI-LAY-006", "info", "ダイアログの標準ボタンの並び・位置が、規則に沿っていない (座標からの見積り)"),
+    "UIG-LAY005T": ("UI-LAY-005", "info", "ボタンの幅が、文字列に対して足りない (文字切れのおそれ。見積り)"),
     "UIG-CTL003": ("UI-CTL-003", "warning", "アイコンだけのボタンに、アクセシブル名がない"),
     "UIG-CTL003T": ("UI-CTL-003", "warning", "アイコンだけのボタンに、ツールチップがない"),
     "UIG-ACC001": ("UI-ACC-001", "warning", "入力コントロールに、アクセシブル名がない"),
@@ -299,8 +302,107 @@ def check_xaml(path, rel, loc):
                     loc["first"] = (rel, n.line)
 
 
+# --------------------------------------------------------------------------- ボタンの配置と文字切れ (UI-LAY-006 / UI-LAY-005。座標からの見積り)
+# 標準ボタンの ID (MFC)。機能のボタン (「注文入力...」「クリア」など) は、これ以外
+STD_IDS = {"IDOK", "IDCANCEL", "IDYES", "IDNO", "IDABORT", "IDRETRY", "IDIGNORE", "IDCLOSE", "IDHELP", "ID_APPLY_NOW"}
+LAYOUT_HINT = "OK → キャンセルの順で、ウィンドウ下端の行末側に、同じ行・同じ大きさでまとめる。機能のボタンは、別のグループに置く (UI-LAY-006)"
+
+
+def display_text(s):
+    """アクセスキーの & を除いた、表示される文字列 (&& は、& 1 文字)。"""
+    return s.replace("&&", "\0").replace("&", "").replace("\0", "&")
+
+
+def text_width(s, full, half):
+    """文字列の幅の見積り。全角 (East Asian Width が W / F) は full、それ以外は half。"""
+    return sum(full if unicodedata.east_asian_width(ch) in ("W", "F") else half for ch in display_text(s))
+
+
+def rows_overlap(a, b):
+    return a["y"] < b["y"] + b["h"] and b["y"] < a["y"] + a["h"]
+
+
+def layout_findings(buttons, width, height, gap_limit):
+    """ボタン (dict: text, x, y, w, h, line, std, role) の並びと位置の、指摘 (行, メッセージ) の一覧。
+    座標は、同じ親の中のものだけを渡す。role は、"ok" / "cancel" / None。左から右に書く言語を前提にする。"""
+    out = []
+    ok = next((b for b in buttons if b.get("role") == "ok"), None)
+    cancel = next((b for b in buttons if b.get("role") == "cancel"), None)
+    std = [b for b in buttons if b["std"]]
+    if ok and cancel and rows_overlap(ok, cancel):
+        if ok["x"] > cancel["x"]:
+            out.append((ok["line"], "OK がキャンセルの右側にある (順序が逆。OK → キャンセルの順 (行頭 → 行末) にする)"))
+        elif ok["y"] != cancel["y"] or ok["h"] != cancel["h"]:
+            out.append((ok["line"], "OK とキャンセルの、上下の位置・高さがそろっていない (OK: y=%d h=%d / キャンセル: y=%d h=%d)" % (ok["y"], ok["h"], cancel["y"], cancel["h"])))
+    if ok and cancel and std and width and height:
+        left, right, top = min(b["x"] for b in std), max(b["x"] + b["w"] for b in std), min(b["y"] for b in std)
+        if (left + right) / 2.0 < width / 2.0:
+            out.append((ok["line"], "標準ボタンが、行末側 (右側) にない (ウィンドウ下端の行末側にまとめる)"))
+        elif top < height / 2.0:
+            out.append((ok["line"], "標準ボタンが、ウィンドウの下端にない (ウィンドウ下端の行末側にまとめる)"))
+    for b in buttons:
+        if b["std"]:
+            continue
+        for s in std:
+            if not rows_overlap(b, s):
+                continue
+            gap = max(b["x"] - (s["x"] + s["w"]), s["x"] - (b["x"] + b["w"]))
+            if gap <= gap_limit:
+                out.append((b["line"], "機能のボタン (%s) が、標準ボタンと同じ行で、隣り合っている (標準ボタンのグループに混ざって見える)" % display_text(b["text"])))
+                break
+    return out
+
+
+def clip_findings(buttons, full, half, pad):
+    """固定の幅のボタンのうち、文字列の見積りの幅が、ボタンの幅を超えるもの。"""
+    return [(b["line"], "ボタン (%s) の幅 %d に対し、文字列の見積りは %d (文字切れのおそれ。実機の 100%% / 125%% / 150%% と、OS 既定のフォントで確認する)"
+             % (display_text(b["text"]), b["w"], text_width(b["text"], full, half) + pad))
+            for b in buttons if text_width(b["text"], full, half) + pad > b["w"]]
+
+
 # --------------------------------------------------------------------------- WinForms (Designer.cs)
 MENU_TYPE = re.compile(r"ToolStrip|MenuItem|MenuStrip|ContextMenu", re.I)
+
+
+def check_designer_buttons(rel, types, texts, newline, accept, cancel_var, results, loc, size, noclip, parent, cell, client):
+    """WinForms のボタンの並び (UI-LAY-006) と、文字切れのおそれ (UI-LAY-005)。単位は px (100% の表示)。"""
+    btns = [v for v, tp in types.items() if tp == "Button"]
+    if not btns:
+        return
+    ok_var = accept if accept in btns else next((v for v in btns if results.get(v) == "OK"), None)
+    cancel = cancel_var if cancel_var in btns else next((v for v in btns if results.get(v) == "Cancel"), None)
+
+    def entry(v):
+        d = {"text": texts.get(v, ("", 0))[0], "line": newline.get(v, 0),
+             "std": v in (ok_var, cancel) or results.get(v, "None") not in ("None", "")}
+        d["role"] = "ok" if v == ok_var else ("cancel" if v == cancel else None)
+        return d
+
+    # (1) 座標 (Location と Size) で配置している。同じ親 (parent) のものだけを比べる
+    by_parent = {}
+    for v in btns:
+        if v in loc and v in size:
+            d = entry(v)
+            d.update({"x": loc[v][0], "y": loc[v][1], "w": size[v][0], "h": size[v][1]})
+            by_parent.setdefault(parent.get(v), []).append(d)
+    for par, items in by_parent.items():
+        width, height = client if par is None else size.get(par, (0, 0))
+        for ln, msg in layout_findings(items, width, height, 12):
+            add("UIG-LAY006", rel, ln, msg, LAYOUT_HINT)
+    # (2) TableLayoutPanel の (列, 行) で配置している
+    if (ok_var in cell and cancel in cell and parent.get(ok_var) == parent.get(cancel)
+            and cell[ok_var][1] == cell[cancel][1] and cell[ok_var][0] > cell[cancel][0]):
+        add("UIG-LAY006", rel, newline.get(ok_var, 0),
+            "OK (列 %d) がキャンセル (列 %d) の後ろにある (順序が逆。OK → キャンセルの順 (行頭 → 行末) にする)" % (cell[ok_var][0], cell[cancel][0]), LAYOUT_HINT)
+    # (3) 文字切れのおそれ: 幅が固定のボタン (AutoSize と Dock = Fill は、幅が文字列・レイアウトに従う)
+    fixed = []
+    for v in btns:
+        if v in size and v not in noclip and texts.get(v, ("", 0))[0]:
+            d = entry(v)
+            d.update({"w": size[v][0], "h": size[v][1]})
+            fixed.append(d)
+    for ln, msg in clip_findings(fixed, 12, 6, 12):
+        add("UIG-LAY005T", rel, ln, msg, "幅を広げるか、AutoSize = true にする (UI-LAY-005)")
 
 
 def check_designer(path, rel):
@@ -311,7 +413,32 @@ def check_designer(path, rel):
     types, texts, images, accnames = {}, {}, {}, set()
     newline, masked = {}, set()          # 生成の行 (UIG-CTL024)、伏せ字にしているコントロール
     accept, accept_line = None, 0
+    loc, size, noclip, results, parent, cell = {}, {}, set(), {}, {}, {}   # 配置の検査 (UI-LAY-006 / 005)
+    cancel_var, client = None, (0, 0)
     for i, line in enumerate(text.split("\n"), 1):
+        m = re.search(r"^\s*(?:this\.)?(\w+)\.Location\s*=\s*new\s+(?:System\.Drawing\.)?Point\s*\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)", line)
+        if m:
+            loc[m.group(1)] = (int(m.group(2)), int(m.group(3)))
+        m = re.search(r"^\s*(?:this\.)?(\w+)\.Size\s*=\s*new\s+(?:System\.Drawing\.)?Size\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)", line)
+        if m:
+            size[m.group(1)] = (int(m.group(2)), int(m.group(3)))
+        m = re.search(r"^\s*(?:this\.)?ClientSize\s*=\s*new\s+(?:System\.Drawing\.)?Size\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)", line)
+        if m:
+            client = (int(m.group(1)), int(m.group(2)))
+        m = re.search(r"^\s*(?:this\.)?(\w+)\.(?:AutoSize\s*=\s*true|Dock\s*=\s*(?:System\.Windows\.Forms\.)?DockStyle\.Fill)", line)
+        if m:
+            noclip.add(m.group(1))
+        m = re.search(r"^\s*(?:this\.)?(\w+)\.DialogResult\s*=\s*(?:System\.Windows\.Forms\.)?DialogResult\.(\w+)", line)
+        if m:
+            results[m.group(1)] = m.group(2)
+        m = re.search(r"^\s*(?:this\.)?CancelButton\s*=\s*(?:this\.)?(\w+)", line)
+        if m:
+            cancel_var = m.group(1)
+        m = re.search(r"^\s*(?:this\.)?(\w+)\.Controls\.Add\(\s*(?:this\.)?(\w+)\s*(?:,\s*(\d+)\s*,\s*(\d+)\s*)?\)", line)
+        if m:
+            parent[m.group(2)] = m.group(1)
+            if m.group(3) is not None:
+                cell[m.group(2)] = (int(m.group(3)), int(m.group(4)))
         m = re.search(r"^\s*(?:this\.)?(\w+)\s*=\s*new\s+(?:System\.Windows\.Forms\.)?(\w+)\s*\(", line)
         if m:
             types[m.group(1)] = m.group(2)
@@ -334,6 +461,7 @@ def check_designer(path, rel):
         m = re.search(r"AutoScaleMode\s*=\s*(?:System\.Windows\.Forms\.)?AutoScaleMode\.(\w+)", line)
         if m and m.group(1) == "None":
             add("UIG-DPI001", rel, i, "AutoScaleMode が None になっている", "AutoScaleMode.Dpi または Font にする (UI-DPI-001)")
+    check_designer_buttons(rel, types, texts, newline, accept, cancel_var, results, loc, size, noclip, parent, cell, client)
     seen = {}
     for var, (s, ln) in texts.items():
         if MENU_TYPE.search(types.get(var, "")):
@@ -360,16 +488,22 @@ def check_designer(path, rel):
 # --------------------------------------------------------------------------- MFC (.rc / .vcxproj)
 CTRL_RE = re.compile(r'^\s*(DEFPUSHBUTTON|PUSHBUTTON|LTEXT|RTEXT|CTEXT|CONTROL|GROUPBOX|AUTOCHECKBOX|AUTORADIOBUTTON|CHECKBOX|RADIOBUTTON|AUTO3STATE|STATE3)\s+"((?:[^"]|"")*)"')
 DLG_RE = re.compile(r"^\s*(\w+)\s+DIALOG(?:EX)?\b")
+DLG_SIZE_RE = re.compile(r"^\s*\w+\s+DIALOG(?:EX)?\s+-?\d+\s*,\s*-?\d+\s*,\s*(\d+)\s*,\s*(\d+)")
+BTN_RE = re.compile(r'^\s*(DEFPUSHBUTTON|PUSHBUTTON)\s+"((?:[^"]|"")*)"\s*,\s*(\w+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(\d+)\s*,\s*(\d+)')
 
 
 def check_rc(path, rel):
     text = read_text(path)
     dialogs = 0
     state, name, controls, edits = 0, "", [], []
+    btns, dsize = [], (0, 0)
     for i, line in enumerate(text.split("\n"), 1):
         m = DLG_RE.match(line)
         if m and state == 0:
             state, name, controls, edits = 1, m.group(1), [], []
+            btns = []
+            ms = DLG_SIZE_RE.match(line)
+            dsize = (int(ms.group(1)), int(ms.group(2))) if ms else (0, 0)
             continue
         if state == 1 and line.strip() == "BEGIN":
             state = 2
@@ -397,9 +531,18 @@ def check_rc(path, rel):
                         "既定のボタンを、安全な側にする (UI-CTL-091)")
             if len(defs) > 1:
                 add("UIG-LAY007", rel, defs[1][1], "ダイアログ %s: DEFPUSHBUTTON が %d 個ある" % (name, len(defs)), "既定のボタンは、1 つにする (UI-LAY-007)")
+            for ln, msg in layout_findings(btns, dsize[0], dsize[1], 8):
+                add("UIG-LAY006", rel, ln, "ダイアログ %s: %s" % (name, msg), LAYOUT_HINT)
+            for ln, msg in clip_findings(btns, 8, 4, 8):
+                add("UIG-LAY005T", rel, ln, "ダイアログ %s: %s" % (name, msg), "幅を広げる (UI-LAY-005)。幅は、文字列の幅 + 余白で決める")
             state = 0
             continue
         if state == 2:
+            mb = BTN_RE.match(line)
+            if mb:
+                bid = mb.group(3)
+                btns.append({"text": mb.group(2).replace('""', '"'), "x": int(mb.group(4)), "y": int(mb.group(5)), "w": int(mb.group(6)), "h": int(mb.group(7)),
+                             "line": i, "std": bid in STD_IDS, "role": "ok" if bid == "IDOK" else ("cancel" if bid == "IDCANCEL" else None)})
             m = CTRL_RE.match(line)
             if m:
                 controls.append((m.group(1), m.group(2), i))

@@ -318,7 +318,7 @@ ok "SKILL.md: name ui-design-review, points to the reference, the checker and th
 ok "SKILL.md: warns not to read the whole guideline and to find rules by ID" "$(grep -q 'grep -n' "$S" && grep -q '全文を読まない' "$S" && echo 1 || echo 0)"
 ok "SKILL.md: states the heuristics limits and does not weaken screens to silence findings" "$(grep -q '誤検出と限界' "$S" && grep -q '指摘を消すために' "$S" && echo 1 || echo 0)"
 ok "SKILL.md: the F.2 report template is inline (確認した項目 / 不適合 / 確認不能)" "$(grep -q '^確認した項目:' "$S" && grep -q '^不適合:' "$S" && grep -q '^確認不能:' "$S" && echo 1 || echo 0)"
-ok "SKILL.md: states the severity policy and its only exception (UIG-CTL101)" "$(grep -q '重大度の方針' "$S" && grep -q '例外は `UIG-CTL101` だけ' "$S" && echo 1 || echo 0)"
+ok "SKILL.md: states the severity policy and its exceptions (UIG-CTL101, UIG-LAY005T)" "$(grep -q '重大度の方針' "$S" && grep -q '例外は `UIG-CTL101` と `UIG-LAY005T` の 2 つだけ' "$S" && echo 1 || echo 0)"
 ok "SKILL.md: WPF defaults to system DPI awareness (do not claim PerMonitorV2 by default)" "$(grep -q 'システム DPI 対応' "$S" && grep -q 'PerMonitorV2 相当」と書かない' "$S" && echo 1 || echo 0)"
 ok "SKILL.md: cite rules after checking the text (no invented section numbers)" "$(grep -q '本文を `grep` で確かめてから書く' "$S" && echo 1 || echo 0)"
 ok "ui-test-first: the plan table has a 守る規則 ID column and the Appendix E item numbers" "$(grep -q '列「守る規則 ID」' "$ROOT/skills/ui-test-first/SKILL.md" && grep -q '付録 E の項目のうち、この画面に該当するものの番号' "$ROOT/skills/ui-test-first/SKILL.md" && echo 1 || echo 0)"
@@ -375,6 +375,84 @@ END
 X
 absent p7 UIG-CTL024 "MFC: ES_PASSWORD is not flagged"
 ok "UIG-CTL024 is documented in SKILL.md" "$(grep -q 'UIG-CTL024' "$ROOT/skills/ui-design-review/SKILL.md" && echo 1 || echo 0)"
+
+
+# ---------------------------------------------------------------- UI-LAY-006 (標準ボタンの並びと位置)・UI-LAY-005 (文字切れのおそれ) (v2.111.0。info。座標からの見積り)
+RC_LAY='IDD_MAIN DIALOGEX 0, 0, 220, 118
+CAPTION "Main"
+BEGIN
+    LTEXT           "注文:",IDC_STATIC,7,58,26,8
+    LTEXT           "(注文なし)",IDC_ORDER_RESULT,36,58,106,8
+    PUSHBUTTON      "注文入力(&O)...",IDC_ORDER_BUTTON,147,55,66,14
+    DEFPUSHBUTTON   "OK",IDOK,109,97,50,14
+    PUSHBUTTON      "キャンセル",IDCANCEL,163,97,50,14
+END'
+mfc l0 <<<"$RC_LAY"
+absent l0 UIG-LAY006 "MFC layout: OK -> Cancel at the line end, function button grouped with its result (not flagged)"
+absent l0 UIG-LAY005T "MFC layout: button widths fit the text (キャンセル in 50 DLU, 注文入力(&O)... in 66 DLU) (not flagged)"
+mfc l1 <<<"$(sed -e 's/"OK",IDOK,109,97,50,14/"OK",IDOK,163,97,50,14/' -e 's/"キャンセル",IDCANCEL,163,97,50,14/"キャンセル",IDCANCEL,109,97,50,14/' <<<"$RC_LAY")"
+expect l1 UIG-LAY006 "MFC layout: Cancel is before OK on the same row (reversed order)"
+mfc l2 <<<"$(sed -e 's/"キャンセル",IDCANCEL,163,97,50,14/"キャンセル",IDCANCEL,163,99,50,14/' <<<"$RC_LAY")"
+expect l2 UIG-LAY006 "MFC layout: OK and Cancel are on the same row but not aligned vertically"
+mfc l3 <<<"$(sed -e 's/"注文入力(&O)...",IDC_ORDER_BUTTON,147,55,66,14/"注文入力(\&O)...",IDC_ORDER_BUTTON,40,97,66,14/' <<<"$RC_LAY")"
+expect l3 UIG-LAY006 "MFC layout: a function button sits in the standard button group (gap 3 DLU to OK)"
+mfc l4 <<<"$(sed -e 's/"注文入力(&O)...",IDC_ORDER_BUTTON,147,55,66,14/"クリア",IDC_CLEAR,7,97,50,14/' <<<"$RC_LAY")"
+absent l4 UIG-LAY006 "MFC layout: a function button far from the standard group on the same row (line start side) is not flagged"
+mfc l5 <<<"$(sed -e 's/"OK",IDOK,109,97,50,14/"OK",IDOK,7,97,50,14/' -e 's/"キャンセル",IDCANCEL,163,97,50,14/"キャンセル",IDCANCEL,61,97,50,14/' <<<"$RC_LAY")"
+expect l5 UIG-LAY006 "MFC layout: the standard buttons are not at the line end side"
+mfc l6 <<<"$(sed -e 's/IDC_ORDER_BUTTON,147,55,66,14/IDC_ORDER_BUTTON,163,55,50,14/' <<<"$RC_LAY")"
+expect l6 UIG-LAY005T "MFC layout: 注文入力(&O)... does not fit in 50 DLU (text clipping risk)"
+mfc l7 <<<"$(sed -e 's/IDD_MAIN DIALOGEX 0, 0, 220, 118/IDD_STACK DIALOGEX 0, 0, 220, 118/' -e 's/"OK",IDOK,109,97,50,14/"OK",IDOK,163,80,50,14/' <<<"$RC_LAY")"
+absent l7 UIG-LAY006 "MFC layout: OK above Cancel in a column (not the same row) is not judged"
+absent l0 UIG-LAY006 "MFC layout: the compliant dialog stays clean after the others"
+out="$(chk "$T/l1")"; ok "MFC layout: UIG-LAY006 is info (hidden without --all)" "$([ "$(has "$out" UIG-LAY006)" = 0 ] && echo 1 || echo 0)"
+out="$(chk "$T/l1" --all)"; ok "MFC layout: the message names the dialog and the rule" "$([ "$(has "$out" UI-LAY-006)" = 1 ] && [ "$(has "$out" IDD_MAIN)" = 1 ] && echo 1 || echo 0)"
+
+WF_LAY='        OkButton = new Button();
+        CancelDialogButton = new Button();
+        OkButton.Location = new System.Drawing.Point(150, 120);
+        OkButton.Size = new System.Drawing.Size(88, 28);
+        OkButton.Text = "OK";
+        OkButton.DialogResult = DialogResult.None;
+        CancelDialogButton.Location = new System.Drawing.Point(246, 120);
+        CancelDialogButton.Size = new System.Drawing.Size(88, 28);
+        CancelDialogButton.Text = "キャンセル";
+        CancelDialogButton.DialogResult = DialogResult.Cancel;
+        AcceptButton = OkButton;
+        CancelButton = CancelDialogButton;
+        ClientSize = new System.Drawing.Size(340, 160);'
+wf g0 <<<"$WF_LAY"
+absent g0 UIG-LAY006 "WinForms layout: OK -> Cancel by Location, same row (not flagged)"
+absent g0 UIG-LAY005T "WinForms layout: the button widths fit the text (not flagged)"
+wf g1 <<<"$(sed -e 's/OkButton.Location = new System.Drawing.Point(150, 120)/OkButton.Location = new System.Drawing.Point(246, 120)/' -e 's/CancelDialogButton.Location = new System.Drawing.Point(246, 120)/CancelDialogButton.Location = new System.Drawing.Point(150, 120)/' <<<"$WF_LAY")"
+expect g1 UIG-LAY006 "WinForms layout: Cancel is before OK by Location (reversed order)"
+wf g2 <<<"$(sed -e 's/CancelDialogButton.Location = new System.Drawing.Point(246, 120)/CancelDialogButton.Location = new System.Drawing.Point(246, 124)/' <<<"$WF_LAY")"
+expect g2 UIG-LAY006 "WinForms layout: OK and Cancel are on the same row but not aligned vertically"
+WF_TBL='        ButtonRow = new TableLayoutPanel();
+        OkButton = new Button();
+        CancelDialogButton = new Button();
+        OkButton.Text = "OK";
+        CancelDialogButton.Text = "キャンセル";
+        CancelDialogButton.DialogResult = DialogResult.Cancel;
+        ButtonRow.Controls.Add(OkButton, 1, 0);
+        ButtonRow.Controls.Add(CancelDialogButton, 2, 0);
+        AcceptButton = OkButton;
+        CancelButton = CancelDialogButton;'
+wf g3 <<<"$WF_TBL"
+absent g3 UIG-LAY006 "WinForms layout: OK -> Cancel by TableLayoutPanel column (not flagged)"
+wf g4 <<<"$(sed -e 's/Add(OkButton, 1, 0)/Add(OkButton, 2, 0)/' -e 's/Add(CancelDialogButton, 2, 0)/Add(CancelDialogButton, 1, 0)/' <<<"$WF_TBL")"
+expect g4 UIG-LAY006 "WinForms layout: Cancel is in a column before OK (reversed order)"
+wf g5 <<<"$(sed -e 's/CancelDialogButton.Size = new System.Drawing.Size(88, 28)/CancelDialogButton.Size = new System.Drawing.Size(60, 28)/' <<<"$WF_LAY")"
+expect g5 UIG-LAY005T "WinForms layout: キャンセル does not fit in 60 px (text clipping risk)"
+wf g6 <<<"$(sed -e 's/CancelDialogButton.Size = new System.Drawing.Size(88, 28)/CancelDialogButton.Size = new System.Drawing.Size(60, 28);\n        CancelDialogButton.AutoSize = true/' <<<"$WF_LAY")"
+absent g6 UIG-LAY005T "WinForms layout: AutoSize = true is not flagged (the width follows the text)"
+
+# 生成したソリューションは、新しい 2 つの指摘も出さない (テンプレートが、規則に沿っている)
+for d in gen_wf gen_mfc gen_mdi gen_sdi; do
+    out="$(chk "$T/$d" --all)"
+    ok "$d: a generated solution has no UIG-LAY006 / UIG-LAY005T" "$([ "$(has "$out" UIG-LAY006)" = 0 ] && [ "$(has "$out" UIG-LAY005T)" = 0 ] && echo 1 || echo 0)"
+done
+ok "UIG-LAY006 and UIG-LAY005T are documented in SKILL.md" "$(grep -q 'UIG-LAY006' "$SK/SKILL.md" && grep -q 'UIG-LAY005T' "$SK/SKILL.md" && echo 1 || echo 0)"
 
 out="$(bash "$ROOT/install/install.sh" --skills-only --dry-run --skills-dir "$T/skills_dst" 2>&1)"
 ok "install.sh --dry-run lists skills/ui-design-review" "$(echo "$out" | grep -q 'ui-design-review' && echo 1 || echo 0)"

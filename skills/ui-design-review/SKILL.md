@@ -57,7 +57,8 @@ sed -n '<開始>,<終了>p' "$G"       # その範囲だけを読む
    ```bash
    python3 -I <Skill群>/ui-design-review/scripts/ui_guideline_check.py "$SLN_DIR" [--all] [--json <ファイル>] [--fail-on-warning]
    ```
-   既定は、warning (必須の規則への指摘) だけを出す。`--all` で、info (推奨の規則への指摘と、人の確認を促すもの (UIG-CTL101)) も出す。
+   既定は、warning (必須の規則への指摘) だけを出す。`--all` で、info (推奨の規則への指摘と、人の確認を促すもの (UIG-CTL101)、見積りによるもの (UIG-LAY005T)) も出す。
+   **ダイアログを作った・直したときは、`--all` で実行し、`UIG-LAY006` (ボタンの並び・位置) と `UIG-LAY005T` (文字切れのおそれ) が出なくなるまで直す。** 誤検出は、理由つきで報告する。
 2. **各 warning を、規則の本文で確かめる。** 静的検査は、推測 (下の「誤検出と限界」)。誤検出は、報告に、理由つきで書く。
 3. **付録 F (レビュー用チェックリスト) で、該当する章を判定する。** 判定は、適合 / 不適合 / 対象外 / 確認不能 (付録 F.1)。受入条件 (AC-n) のある規則は、確認方法 (仕様書 / 画面 / 実装 / 支援技術の確認) に従う。**画面を見て確かめる項目** (コントラスト、DPI の倍率での文字切れ、タッチ領域、フォーカスの順序) は、静的検査では判定できない。`/ui-test-first` のプレビュー (`Snap` / `HoldForViewing`) で画面を撮る、または、ユーザーに見せて確認する。
 4. **付録 F.2 の様式で、報告する (次の欄を、そのまま埋める。表の形に、変えない)。** 必須の不適合は、修正するか、例外申請 (付録 C) を、ユーザーに提案する。推奨の不適合は、理由を記録する。**適合も、「確認した項目」に、1 行ずつ書く** (説明は要らない)。
@@ -98,6 +99,8 @@ sed -n '<開始>,<終了>p' "$G"       # その範囲だけを読む
 | UIG-CTL091 | UI-CTL-091 | WPF / WinForms / MFC | warning | 破壊的な操作 (削除・消去・破棄・初期化・上書など) と思われるボタンが、既定のボタン (`IsDefault` / `AcceptButton` / `DEFPUSHBUTTON`) になっている |
 | UIG-CTL024 | UI-CTL-024 | WPF / WinForms / MFC | warning | パスワードなどの機密値の入力欄と思われるもの (名前に `password` / `passwd` / `pwd` / `passcode` / `パスワード` / `暗証` を含む) が、伏せ字になっていない (WPF: `TextBox` → `PasswordBox`、WinForms: `UseSystemPasswordChar` / `PasswordChar` がない、MFC: `EDITTEXT` に `ES_PASSWORD` がない) |
 | UIG-LAY007 | UI-LAY-007 | WPF / MFC | info | 既定のボタンが、1 つの画面に複数ある |
+| UIG-LAY006 | UI-LAY-006 | WinForms / MFC | info | ダイアログの標準ボタンの並び・位置が、規則に沿っていない (座標からの見積り): OK がキャンセルの右側にある (順序が逆)、OK とキャンセルの上下の位置・高さがそろっていない、標準ボタンが下端の行末側にない、機能のボタンが標準ボタンと同じ行で隣り合っている (間隔が、MFC は 8 DLU 以下、WinForms は 12 px 以下) |
+| UIG-LAY005T | UI-LAY-005 | WinForms / MFC | info | ボタンの幅が、文字列に対して足りない (文字切れのおそれ。見積り)。幅が固定のボタンだけ (WinForms の `AutoSize = true` と `Dock = Fill` は、除く) |
 | UIG-CTL003 / UIG-CTL003T | UI-CTL-003 | WPF / WinForms | warning | アイコンだけのボタンに、アクセシブル名 (UIG-CTL003)・ツールチップ (UIG-CTL003T。WPF のみ) がない |
 | UIG-ACC001 | UI-ACC-001 | WPF | warning | `TextBox` / `PasswordBox` / `ComboBox` / `DatePicker` に、`AutomationProperties.Name` / `LabeledBy` がない (`Label` の `Target` と `TextBlock` は、アクセシブル名にならない。実機の Narrator で確認済み) |
 | UIG-LAY005 | UI-LAY-005 | WPF | warning | `Canvas` で、コントロールを座標 (`Canvas.Left` など) で配置している |
@@ -108,7 +111,7 @@ sed -n '<開始>,<終了>p' "$G"       # その範囲だけを読む
 | UIG-CTL100 / UIG-CTL100V / UIG-CTL100U | UI-CTL-100 | MFC | warning | Common Controls 6.0 以降のマニフェストの記述がない / 版が 6.0 未満、または混在 / Unicode 文字セットでない |
 | UIG-CTL101 | UI-CTL-101 | MFC | info | MFC の DLL に、ダイアログがある (ユーザー DLL のマニフェスト ID 2 は、手作業で確認) |
 
-**重大度の方針:** 必須の規則への指摘は warning、推奨は info。**例外は `UIG-CTL101` だけ** (必須の規則だが、静的に違反かを判定できず、人の確認を促すだけなので、info)。
+**重大度の方針:** 必須の規則への指摘は warning、推奨は info。**例外は `UIG-CTL101` と `UIG-LAY005T` の 2 つだけ** (どちらも必須の規則だが、静的に違反かを判定できない。CTL101 は、確認できず、人の確認を促すだけ。LAY005T は、文字列の幅の見積りが、フォントと DPI に依存するため、info)。
 
 | 終了コード | 意味 | 次の行動 |
 |---|---|---|
@@ -126,6 +129,12 @@ sed -n '<開始>,<終了>p' "$G"       # その範囲だけを読む
 7. ガイドラインの本文は、このリポジトリで管理する。配布先 (`<Skill群>/ui-design-review/references/`) を、直接編集しない。
 
 ## 誤検出と限界
+
+- **UIG-LAY006 / UIG-LAY005T は、座標と文字数からの見積り**で、実際の見た目を見ていない。次の限界がある。
+  - 座標 (WinForms の `Location` / `Size`、MFC の `.rc` の DLU、`TableLayoutPanel` の列・行) で配置したボタンだけを見る。`FlowLayoutPanel`・`Dock`・WPF の `Grid` などの自動配置は、並びを判定しない。
+  - 左から右に書く言語を前提にする (右から左に書く言語の鏡像 (UI-LAY-010) は、判定しない)。
+  - 文字列の幅は、全角を 8 DLU (MFC) / 12 px (WinForms)、半角を 4 DLU / 6 px、ボタンの余白を 8 DLU / 12 px として見積もる。**フォントと DPI に依存する**ので、実機の 100%・125%・150% の表示と、OS 既定のフォントで確かめる。
+  - **指摘が出ないことは、規則を満たすことを意味しない。** 見た目は、人 (または実機の画面) で確認する。
 - **静的解析 (字面と構造の推測)。** 実行はしない。**通ったことは、規則を満たすことを意味しない。**
 - UIG-CTL024 は、**コントロールの名前だけ**で、機密値の入力欄かを推測する (名前が違う機密値 (暗証番号の `PinBox` など) は、検出できない。ラベルの文字は、見ない)。
 - UIG-CTL091 は、ラベル・名前・コマンドの語 (削除、Delete など) で、破壊的かを推測する。**取り消せる削除は、破壊的操作ではない** (ガイドライン §2.6)。誤検出は、理由つきで報告する。
