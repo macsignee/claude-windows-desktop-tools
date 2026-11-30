@@ -171,9 +171,11 @@ public sealed class OrderScreenModel : IOrderScreenModel
             return null;
 
         string? message = null;
-        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value))   // None: 数字だけを許す
+        var value = 0;
+        if (!text.All(char.IsAsciiDigit))               // 半角の数字だけ。全角・符号・空白・小数点は、数字でないとする
             message = OrderMessages.NotNumber(label);
-        else if (value < min || value > max)
+        else if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value)   // 桁あふれ (失敗) も、範囲外
+                 || value < min || value > max)
             message = OrderMessages.OutOfRange(label, min, max);
 
         if (message is null)
@@ -379,16 +381,55 @@ public class OrderScreenModelTests
         Assert.IsFalse(model.Commit());
     }
 
+    // 入力欄の型違い。画面に打てる (または貼り付けられる) 文字は、数字とは限らない
     [TestMethod]
-    public void Validate_QuantityNotNumber_ReturnsAnErrorForQuantity()
+    [DataRow("abc")]
+    [DataRow("5a")]
+    [DataRow("１２")]      // 全角の数字
+    [DataRow("-5")]
+    [DataRow("+5")]
+    [DataRow(" 5")]
+    [DataRow("5 ")]
+    [DataRow("1.5")]
+    [DataRow("1,5")]
+    public void Validate_QuantityNotDigits_ReturnsNotNumberError(string text)
     {
         var model = ValidModel();
-        model.QuantityText = "abc";
+        model.QuantityText = text;
 
         var errors = model.Validate();
 
         Assert.AreEqual(1, errors.Count);
         CollectionAssert.AreEqual(new[] { "QuantityText" }, errors[0].MemberNames.ToArray());
+        Assert.AreEqual("数量は、半角の数字で入力してください", errors[0].ErrorMessage);
+        Assert.IsFalse(model.CanCommit);
+    }
+
+    [TestMethod]
+    [DataRow("0")]
+    [DataRow("100")]
+    [DataRow("1234567890")]     // int に収まるが、範囲外
+    [DataRow("99999999999")]    // int に収まらない (桁あふれ)。例外にならず、範囲外の誤りになる
+    public void Validate_QuantityOutOfRange_ReturnsOutOfRangeError(string text)
+    {
+        var model = ValidModel();
+        model.QuantityText = text;
+
+        var errors = model.Validate();
+
+        Assert.AreEqual(1, errors.Count);
+        Assert.AreEqual("数量は 1 から 99 の間で入力してください", errors[0].ErrorMessage);
+        Assert.IsFalse(model.CanCommit);
+    }
+
+    [TestMethod]
+    public void Validate_QuantityEmpty_HasNoErrorButCannotCommit()
+    {
+        var model = ValidModel();
+        model.QuantityText = "";
+
+        Assert.AreEqual(0, model.Validate().Count);       // 未入力は、誤りではない
+        Assert.IsFalse(model.CanCommit);
     }
 
     [TestMethod]
@@ -596,16 +637,17 @@ private:
     {
         if (text.empty())
             return std::nullopt;
-        // 半角の数字だけで、9 桁まで (std::stoi が、あふれない長さ)
-        const bool isNumber = text.size() <= 9
-            && std::all_of(text.begin(), text.end(), [](wchar_t c) { return c >= L'0' && c <= L'9'; });
+        // 半角の数字だけ。全角・符号・空白・小数点は、数字でないとする
+        const bool isNumber = std::all_of(text.begin(), text.end(), [](wchar_t c) { return c >= L'0' && c <= L'9'; });
         if (!isNumber)
         {
             errors.push_back({ { Id(property) }, OrderMessages::NotNumber(label) });
             return std::nullopt;
         }
-        const int value = std::stoi(text);
-        if (value < min || value > max)
+        // 桁が多すぎる数字 (9 桁を超えると、std::stoi があふれうる) も、範囲外 (C# の桁あふれと、そろえる)
+        const bool tooLong = text.size() > 9;
+        const int value = tooLong ? 0 : std::stoi(text);
+        if (tooLong || value < min || value > max)
         {
             errors.push_back({ { Id(property) }, OrderMessages::OutOfRange(label, min, max) });
             return std::nullopt;
@@ -969,15 +1011,50 @@ TEST(OrderScreenModelTest, NewModel_NothingEntered_HasNoErrorsButCannotCommit)
     EXPECT_FALSE(model.Commit());
 }
 
-TEST(OrderScreenModelTest, Validate_QuantityNotNumber_ReturnsAnErrorForQuantity)
+// 入力欄の型違い。画面に打てる (または貼り付けられる) 文字は、数字とは限らない
+TEST(OrderScreenModelTest, Validate_QuantityNotDigits_ReturnsNotNumberError)
+{
+    const std::vector<std::wstring> inputs = { L"abc", L"5a", L"１２" /* 全角 */, L"-5", L"+5", L" 5", L"5 ", L"1.5", L"1,5" };
+    for (size_t i = 0; i < inputs.size(); ++i)
+    {
+        SCOPED_TRACE(::testing::Message() << "inputs[" << i << "]");
+        OrderScreenModel model = ValidModel();
+        model.SetQuantityText(inputs[i]);
+
+        const ValidationResult errors = model.Validate();
+
+        ASSERT_EQ(errors.size(), 1u);
+        EXPECT_EQ(errors[0].properties, std::vector<int>{ static_cast<int>(OrderProperty::QuantityText) });
+        EXPECT_EQ(errors[0].message, L"数量は、半角の数字で入力してください");
+        EXPECT_FALSE(model.CanCommit());
+    }
+}
+
+TEST(OrderScreenModelTest, Validate_QuantityOutOfRange_ReturnsOutOfRangeError)
+{
+    // "1234567890": int に収まるが範囲外。"99999999999": int に収まらない (桁あふれ)。どちらも、例外にならず、範囲外の誤り
+    const std::vector<std::wstring> inputs = { L"0", L"100", L"1234567890", L"99999999999" };
+    for (size_t i = 0; i < inputs.size(); ++i)
+    {
+        SCOPED_TRACE(::testing::Message() << "inputs[" << i << "]");
+        OrderScreenModel model = ValidModel();
+        model.SetQuantityText(inputs[i]);
+
+        const ValidationResult errors = model.Validate();
+
+        ASSERT_EQ(errors.size(), 1u);
+        EXPECT_EQ(errors[0].message, L"数量は 1 から 99 の間で入力してください");
+        EXPECT_FALSE(model.CanCommit());
+    }
+}
+
+TEST(OrderScreenModelTest, Validate_QuantityEmpty_HasNoErrorButCannotCommit)
 {
     OrderScreenModel model = ValidModel();
-    model.SetQuantityText(L"abc");
+    model.SetQuantityText(L"");
 
-    const ValidationResult errors = model.Validate();
-
-    ASSERT_EQ(errors.size(), 1u);
-    EXPECT_EQ(errors[0].properties, std::vector<int>{ static_cast<int>(OrderProperty::QuantityText) });
+    EXPECT_TRUE(model.Validate().empty());                   // 未入力は、誤りではない
+    EXPECT_FALSE(model.CanCommit());
 }
 
 TEST(OrderScreenModelTest, Validate_TotalTooLarge_ReturnsAnErrorForBothFields)
@@ -1055,6 +1132,26 @@ TEST(OrderScreenModelTest, SetUnitPriceText_SameValue_DoesNotNotify)
 単価に「abc」と打つと、2 の DDX は、`CString` に読むだけなので、失敗しない (メッセージボックスは出ない)。4 で、`Validate()` が「単価は、半角の数字で入力してください」を返し、赤字の欄に出て、OK が無効になる。単価と数量を、9999 と 99 にすると、各欄は範囲内だが、「小計が 50000 円を超えています」が出て、OK が無効になる。
 
 3 つの欄がそろって、誤りがなければ、OK が有効になる。OK を押すと、`Commit()` が `true` を返し、`EndDialog(IDOK)` で閉じる。もし `Commit()` が `false` なら (Enter キーなど)、`ShowFirstError` が、メッセージボックスを出し、先頭の誤りの欄にフォーカスを移す。
+
+### 4.7 入力欄の型違いを、実機 (UI テスト) で確かめる
+
+単体テストは、画面モデルが、型違いの文字列を、例外なしに誤りにすることを確かめる。**ダイアログの側 (`Edit` コントロールと DDX) で、型違いを打ったときに、画面が壊れないか**は、UI テストで確かめる。確かめることは、次のとおり (数量の欄を例にする)。
+
+| 入力 | 期待 |
+|---|---|
+| 数字以外を打つ (`abc`)。`ES_NUMBER` を付けていれば、打てない | **メッセージボックスが出ない** (MFC の DDX が、変換で失敗していない)。誤りの文章が、誤りの欄に出る。OK が無効になる |
+| 数字以外を貼り付ける (クリップボードの `abc`) | 同じ。`ES_NUMBER` を付けていても、貼り付けは、確かめる |
+| 全角の数字を打つ (IME) | 数字でないとして、誤りになる。メッセージボックスは出ない |
+| 空にする | 誤りは出ず、OK だけが無効になる。メッセージボックスは出ない |
+| 範囲外 (`0`・`100`) | 範囲外の誤りが出る。OK が無効になる |
+| 桁あふれ (`99999999999`) | 例外にならず、範囲外の誤りが出る |
+| 数字以外 → 正しい数字に直す | 誤りが消え、OK が有効になる |
+| 打っている途中 | カーソルの位置が、跳ばない (同じ文字を、書き戻していない) |
+| スピンボタンを押す | 値が変わり、誤りの表示が正しく更新される。edit とスピンが、互いに書き換え続けない |
+
+- **メッセージボックスが出ないことの確かめ方:** 入力のあとに、アプリのトップレベルのウィンドウ (ダイアログのクラス `#32770`) が、増えていないことを確かめる。
+- **型付きの `DDX_Text` に戻したときの退行を防ぐ:** 静的には、`mfc-check` の検査 (型付きの `DDX_Text` と `DDV_*` の警告) で防ぐ (検査の追加は、別の変更)。
+- WinForms の `TextBox` も、同じ表で確かめる (`DataBindings` が、`string` のプロパティに結んでいるので、型変換の失敗は、そもそも起きない)。
 
 ## 5. 二つを並べて比べる
 
