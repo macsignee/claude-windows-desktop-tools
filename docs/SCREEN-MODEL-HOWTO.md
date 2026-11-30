@@ -9,19 +9,47 @@
 ```
 ┌ 注文の入力 ──────────────────┐
 │ 商品名: [ ペン        ]             │
-│ 単価:   [ 100         ]             │
+│ 単価(円): [ 100       ]             │
 │ 数量:   [ 5           ]             │
 │ 小計:   500 円                      │
 │ (誤りがあれば、ここに赤字)          │
-│                  [ OK ] [ 取消 ]    │
+│             [ OK ] [ キャンセル ]   │
 └───────────────────────────┘
 ```
 
 - 商品名は 20 文字まで。単価は 1〜9999 の整数、数量は 1〜99 の整数。**3 つとも、入力されるまでは、OK を押せない** (未入力は、誤りとして表示しない)。
 - **小計 (単価 × 数量) が 50000 円を超える入力は、誤り**にする。この誤りは、単価と数量の**2 つの欄にまたがる**。
-- 入力した値に誤りがあるあいだも、OK を押せない。OK を押せるのは、3 つとも入力されていて、誤りがないときだけ。OK を押すと、注文を確定して閉じる。取消なら、何も確定せず閉じる。
+- 入力した値に誤りがあるあいだも、OK を押せない。OK を押せるのは、3 つとも入力されていて、誤りがないときだけ。OK を押すと、注文を確定して閉じる。キャンセルなら、何も確定せず閉じる。
 
 入力欄が複数あり、計算で決まる値 (小計)・欄ごとの誤り・欄にまたがる誤り・確定が出てくるので、画面モデルの使い方を、通して見られる。この例は、この文書のために書いたもので、`/new-solution` が生成するサンプル (挨拶の画面) とは別である。
+
+**画面の見た目と配置 (ボタンの位置、既定のボタン、Tab 順など) は、画面モデルの話ではなく、UI デザインガイドラインの話である。** 画面を作るときは、`ui-design-review` のスキル (規則 ID `UI-XXX-nnn`。本文は `skills/ui-design-review/references/UI-Design-Guidelines.md`) に従って設計し、作ったあとにレビューする。この例のダイアログに関わる主な規則は、次のとおり。
+
+| 規則 | 内容 | この例での対応 |
+|---|---|---|
+| UI-LAY-006 [推奨] | ダイアログの標準ボタンは、ウィンドウ下端の行末側にまとめ、**OK → キャンセル**の順 (行頭 → 行末) に並べる | 3.3 (WinForms)、4.3 (MFC) の配置の例 |
+| UI-LAY-007 [推奨] | 既定のボタンを 1 つ置く | OK を既定のボタンにする (`AcceptButton`、`DEFPUSHBUTTON`) |
+| UI-LAY-009 [必須] | 同種のダイアログの標準ボタンは、位置と順序を同一にする | 注文のダイアログが複数あっても、同じ配置にする |
+| UI-LAY-005 [必須] | 最小サイズ・対象言語の文字列・OS 既定のフォントのいずれでも、**文字切れ**・重なり・操作不能が起きない | ボタンやラベルの幅は、**文字列の長さから見積もって決める** (下の「文字切れの見積り」) |
+| UI-LAY-004 [推奨] | 余白と間隔は、アプリ内で一貫させ、4 を基本単位にする (既存の MFC の DLU 配置は、そのためだけには変えない) | ボタンの余白・間隔を 4 の倍数にする |
+| UI-CTL-020 [必須] | ラベル・入力形式・**単位**・必須性を明示する | 単価のラベルを「単価(円)」にする。必須の欄の示し方は、画面全体で統一する |
+| UI-CTL-023 / 031 [必須] | 入力長・許容文字・最小値・最大値・単位を、仕様と一致させる | 商品名は 20 文字まで (`SetLimitText`)、数量は 1〜99、単価は 1〜9999 (円)。画面モデルの定数と、同じ値を使う |
+| UI-CTL-032 [推奨] | 入力途中の状態を許容し、1 文字ごとに不要なエラーを出さない | 未入力は、誤りにしない (`CanCommit` が確定を止める) |
+| UI-CTL-010 / 011 [必須] | OK は「確定して閉じる」、キャンセルは「破棄して閉じる」。右上の閉じる操作・Esc・キャンセルの動作を、食い違わせない | `CancelButton` (Esc)、`IDCANCEL`。取消は何も確定しない |
+| UI-KEY-002 / 006 [必須] | Tab 順は、読み順 (または作業順)。アクセスキーは重複させず、ラベルと対象を関連づける | `TabIndex`、`.rc` の定義順。ラベルの `&P` など |
+
+**文字切れの見積り (MFC の `.rc`、目安)。** ボタンやラベルの幅 (DLU) は、「表示される文字列の幅 + 左右の余白」より、大きくする。日本語のダイアログの目安は、次のとおり。
+
+| 項目 | 目安 (DLU) |
+|---|---|
+| 全角 1 文字 | 約 8 |
+| 半角 1 文字 | 約 4 |
+| ボタンの左右の余白 (合計) | 約 8 |
+| アクセスキーの `&` | 表示されない。`(&O)` は、`(O)` の 3 文字として数える |
+
+例: 「キャンセル」は、8 × 5 + 8 = 48 で、標準の幅 50 に、ぎりぎり収まる。**「注文入力(&O)...」は、8 × 4 + 4 × 6 + 8 = 64 になり、幅 50 では切れる**ので、余裕を見て 70 にする。これは**目安**で、フォントと DPI に依存する。**実機で、100%・125%・150% の表示と、OS 既定のフォントで、文字が切れないことを確認する** (WinForms は、機能のボタンに `AutoSize = true` を使うと、文字列に合わせて、幅が決まる)。
+
+画面の配置の細部 (ウィンドウの種類・大きさ・初回の位置、余白など) は、ガイドラインの該当の章に従う。依頼文には、**「`ui-design-review` に従って画面を作り、作ったあとにレビューする」**を、必ず入れる。
 
 ## 1. 画面モデルとは何か
 
@@ -277,6 +305,45 @@ Form には、**判断が 1 つもない。** やっていることは、次の�
 
 取消ボタンは、`DialogResult = Cancel` にするだけでよい。**画面モデルに何も渡さない (確定していないので、何も書かない)。**
 
+#### ダイアログの配置 (UI ガイドライン)
+
+ボタンの位置と順序は、UI ガイドラインの規則 (0 章の表) に従う。`OrderForm.Designer.cs` では、次のようにする。
+
+```csharp
+// ボタンの行: ウィンドウ下端。行末側 (左から右に書く言語では、右) に寄せ、OK → キャンセルの順 (UI-LAY-006)
+ButtonRow.Dock = DockStyle.Bottom;
+ButtonRow.AutoSize = true;
+ButtonRow.Padding = new Padding(8);                                      // 余白は 4 の倍数 (UI-LAY-004)
+ButtonRow.ColumnCount = 3;
+ButtonRow.RowCount = 1;
+ButtonRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));    // 行頭側の余白 (ここを伸ばして、ボタンを行末側へ寄せる)
+ButtonRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88F));    // OK
+ButtonRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88F));    // キャンセル (OK と同じ幅)
+ButtonRow.Controls.Add(OkButton, 1, 0);
+ButtonRow.Controls.Add(CancelDialogButton, 2, 0);
+
+OkButton.Dock = DockStyle.Fill;                                          // 同じ大きさ・同じ上下の位置にする
+OkButton.Margin = new Padding(4);
+OkButton.Text = "OK";
+OkButton.TabIndex = 3;                                                   // 入力欄 (0〜2) のあと (UI-KEY-002)
+
+CancelDialogButton.Dock = DockStyle.Fill;
+CancelDialogButton.Margin = new Padding(4);
+CancelDialogButton.Text = "キャンセル";
+CancelDialogButton.DialogResult = DialogResult.Cancel;                   // 押すと、何も書かずに閉じる (UI-CTL-010)
+CancelDialogButton.TabIndex = 4;
+
+AcceptButton = OkButton;                                                 // 既定のボタン。Enter で押される (UI-LAY-007)
+CancelButton = CancelDialogButton;                                       // Esc で押される。キャンセルと、動作が一致する (UI-CTL-011)
+```
+
+- **OK は、`DialogResult` を設定しない。** `OkButton_Click` が、`Commit()` が `true` のときだけ、`DialogResult = OK` にして閉じる。誤りがあるうちは、閉じない。
+- **キャンセルのコントロールを、`CancelButton` と名づけない。** `Form` に、`CancelButton` というプロパティ (Esc のボタン) があり、同名のコントロールが、それを隠してしまう。
+- 2 つのボタンは、**同じ列の幅 (88)・`Dock = Fill`・同じ行**に置く。位置を、座標 (`Location`) で、個別に決めない (大きさや上下の位置が、ずれる原因になる)。
+- 同種のダイアログが増えたら、この行の作り (`ButtonRow` の組み立て) を、共通の部品にして、位置と順序を同一にする (UI-LAY-009)。
+- 入力欄のラベルの、アクセスキー (`商品名(&P)` など) は、画面内で重複させない (UI-KEY-006)。
+- ウィンドウの種類 (固定サイズか、リサイズできるか)・大きさ・初回の位置は、ガイドラインの 3 章 (UI-WIN) に従う。
+
 結びつけは、`DataBindings` を使えるコントロールのプロパティ (`TextBox.Text`・`Label.Text`・`Button.Enabled`・`NumericUpDown.Value` など) に限る。型が合わない (`TextBox.Text` に `int` など)、または、結べないコントロールがあるときだけ、`PropertyChanged` を受けて、**そのコントロールだけ**を、違うときだけ更新する処理を、手で書く。
 
 #### 誤りをメッセージボックスで見せる場合 (View の選択)
@@ -333,6 +400,14 @@ if (dialog.ShowDialog() == DialogResult.OK)
 ```
 
 実装を作って結ぶ場所は、アプリの入口に近い **1 か所だけ** (composition root という)。Form の中で `new OrderScreenModel()` をしない。Form が受け取るのはインターフェース (`IOrderScreenModel`) なので、テストや状態の再現のとき、別の実装に差し替えられる。
+
+#### 開く側の配置 (UI ガイドライン)
+
+メイン画面に、「注文入力...」ボタンと、確定した注文の表示を足すときも、ガイドラインに従う。
+
+- **「注文入力...」ボタンは、結果の表示 (確定した注文) の隣に置き、1 つのグループにする** (UI-LAY-001・004。関連項目をグループ化し、関連の強い項目ほど近づける)。例: `注文: ペン / 100 円 × 5  [注文入力...]` を、同じ行に置く。
+- **標準ボタン (OK・キャンセルなど) の行に、機能のボタンを混ぜない** (UI-LAY-006。標準ボタンは、下端の行末側にまとめる)。機能のボタンが、標準ボタンの行に混ざると、利用者は、どれが確定の操作か判別しにくい。
+- 同じ行に並べるボタンは、同じ高さ・上下の位置にそろえる。機能のボタン (「注文入力...」) は、`AutoSize = true` にして、文字列に合わせて幅が決まるようにし、文字切れを防ぐ (UI-LAY-005)。
 
 ### 3.5 単体テスト
 
@@ -516,6 +591,8 @@ MFC も、考え方は同じである。違いは、次の 3 つである。
 
 MFC のダイアログと画面モデルの関係は、WinForms の `DataBindings` に当たる仕組みを、MFC 標準の DDX (`UpdateData`) で行う、と考えるとよい。
 
+この章の 4.3 は**モーダル**なダイアログ、4.8 は**モードレス**なダイアログ (入力のたびに反映する) の例である。
+
 ファイルの置き場所は次のとおり。
 
 | ファイル | 置き場所 | 役割 |
@@ -638,7 +715,7 @@ private:
         if (text.empty())
             return std::nullopt;
         // 半角の数字だけ。全角・符号・空白・小数点は、数字でないとする
-        const bool isNumber = std::all_of(text.begin(), text.end(), [](wchar_t c) { return c >= L'0' && c <= L'9'; });
+        const bool isNumber = std::ranges::all_of(text, [](wchar_t c) { return c >= L'0' && c <= L'9'; });
         if (!isNumber)
         {
             errors.push_back({ { Id(property) }, OrderMessages::NotNumber(label) });
@@ -805,7 +882,7 @@ void OrderDlg::ShowFirstError()
 }
 
 // 誤りの対象の欄 (先頭が、主たる欄) → コントロールの ID。ID との対応は、ダイアログが持つ (画面モデルは、ID を知らない)
-int OrderDlg::ControlOf(const md::ValidationError& error) const
+int OrderDlg::ControlOf(const ValidationError& error) const
 {
     if (error.properties.empty()) return 0;             // 画面全体の誤り
     switch (static_cast<md::OrderProperty>(error.properties.front()))
@@ -825,7 +902,7 @@ void OrderDlg::ShowErrors()                             // 誤りの一覧を読
         if (!errorText.IsEmpty()) errorText += _T("\r\n");
         errorText += ToCString(error.message);
     }
-    ShowText(IDC_ERROR_TEXT, ToWString(errorText));
+    ShowText(IDC_ORDER_ERROR_TEXT, ToWString(errorText));
 }
 
 std::wstring OrderDlg::TextOf(int id) const
@@ -848,7 +925,44 @@ BEGIN_MESSAGE_MAP(OrderDlg, CDialog)
 END_MESSAGE_MAP()
 ```
 
+**実機で確かめて分かった注意点 (MFC)**
+
+- **リソース ID は、画面ごとの接頭辞をつけ、アプリ全体で重複させない。** 既存のメインのダイアログ (`/new-solution` のサンプル) が、すでに `IDC_ERROR_TEXT` を使っていて、同じ名前を足すと、`resource.h` の `#define` が衝突する。注文のダイアログは `IDC_ORDER_ERROR_TEXT`、倍率のダイアログ (4.8) は `IDC_ZOOM_ERROR_TEXT` のように、画面名を前につける。
+- **`ValidationError` と `ValidationResult` は、グローバル名前空間にある** (`/new-solution` が配置する `ScreenModelSupport.h`)。`md::ValidationError` や `using md::ValidationResult;` と書くと、ビルドエラーになる。`md` (ソリューション名から決まる名前空間) に入っているのは、`OrderScreenModel`・`OrderProperty` などである。
+- **コンテナの操作は、`std::ranges` を使う** (`rules/cpp-common.md`)。`std::all_of(text.begin(), text.end(), ...)` ではなく、`std::ranges::all_of(text, ...)`。この文書のコードは、そう書いてある。
+- ボタンの文言は、アプリ内で統一する (UI-LAY-009)。既存のメインのダイアログが「キャンセル」なら、注文のダイアログも「キャンセル」にする。
+
 ダイアログのクラスには、メンバー (`CString m_productName, m_unitPrice, m_quantity;`、`CSpinButtonCtrl m_quantitySpin;`、`bool m_updating;`、`int m_handlerId;`) を持たせる。
+
+#### ダイアログのリソース (UI ガイドライン)
+
+ボタンの位置と順序は、UI ガイドラインの規則 (0 章の表) に従う。`.rc` では、次のようにする。
+
+```
+IDD_ORDER DIALOGEX 0, 0, 220, 118
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "注文の入力"
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    LTEXT           "商品名(&P):",IDC_STATIC,7,9,40,8
+    EDITTEXT        IDC_PRODUCT_EDIT,52,7,161,14,ES_AUTOHSCROLL
+    LTEXT           "単価(円)(&U):",IDC_STATIC,7,27,45,8
+    EDITTEXT        IDC_UNITPRICE_EDIT,56,25,56,14,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "数量(&Q):",IDC_STATIC,7,45,40,8
+    EDITTEXT        IDC_QUANTITY_EDIT,52,43,60,14,ES_AUTOHSCROLL | ES_NUMBER
+    CONTROL         "",IDC_QUANTITY_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS,112,43,11,14
+    LTEXT           "",IDC_TOTAL_TEXT,7,63,206,8
+    LTEXT           "",IDC_ORDER_ERROR_TEXT,7,75,206,16                         // 誤りの赤文字は、OnCtlColor で付ける
+    DEFPUSHBUTTON   "OK",IDOK,109,97,50,14                                // 既定のボタン (UI-LAY-007)
+    PUSHBUTTON      "キャンセル",IDCANCEL,163,97,50,14                    // OK と同じ大きさ・同じ上下の位置 (UI-LAY-006)
+END
+```
+
+- **ボタンは、ウィンドウ下端の行末側にまとめ、OK → キャンセルの順**にする (`IDOK` の右に `IDCANCEL`)。この例は、Windows の標準的なレイアウトの寸法 (外側の余白 7、ボタン 50×14、ボタンの間隔 4。単位は DLU) で、**OK と キャンセルの `y` と高さ (97、14) が同じ**である。UI-LAY-004 は、既存の MFC の DLU 配置を、4 の倍数に合わせるためだけには変えなくてよいとしている。
+- **OK は `DEFPUSHBUTTON`、キャンセルは `PUSHBUTTON`** にする。Enter で OK、Esc で `IDCANCEL` が働く (UI-LAY-007、UI-CTL-011)。キャンセルは、`CDialog::OnCancel` の既定の動き (`EndDialog(IDCANCEL)`) のままでよい。何も確定しない (UI-CTL-010)。
+- **`.rc` の定義の順が、Tab 順になる。** 入力欄を読み順に並べ、最後に OK、キャンセルを置く (UI-KEY-002)。ラベルのアクセスキー (`&P` など) は、重複させない (UI-KEY-006)。
+- 同種のダイアログが増えたら、ボタンの位置と順序を同一にする (UI-LAY-009)。
+- `ES_NUMBER` は、数字以外を打てなくする補助である (数字かどうかを決めるのは `Validate()`)。
 
 **流れ**
 
@@ -960,6 +1074,24 @@ if (dlg.DoModal() == IDOK)
 ```
 
 実装を作って渡す場所は、WinForms と同じく、アプリの入口に近い 1 か所である。
+
+#### 開く側の配置 (UI ガイドライン)
+
+メインのダイアログに、「注文入力...」ボタンと、確定した注文の表示を足すときも、ガイドラインに従う。
+
+- **「注文入力...」ボタン (`IDC_ORDER_BUTTON`) は、結果の表示 (`IDC_ORDER_RESULT`) の隣に置き、1 つのグループにする** (UI-LAY-001・004)。
+- **標準ボタン (OK・キャンセル) の行に、機能のボタンを混ぜない** (UI-LAY-006)。標準ボタンの行に混ぜると、「注文入力...」「OK」「キャンセル」が、1 つの標準ボタンのグループに見え、確定の操作と区別できない。
+- 同じ行のボタンは、同じ高さ・上下の位置にそろえる。幅は、**文字列に合わせて決める** (0 章の「文字切れの見積り」。「注文入力(&O)...」は、標準ボタンの幅 50 では切れる。70 DLU にすると余裕がある)。
+
+```
+// メインのダイアログの .rc (抜粋)。注文のグループは、標準ボタンの行より上に置く
+LTEXT           "注文:",IDC_STATIC,7,58,26,8
+LTEXT           "(注文なし)",IDC_ORDER_RESULT,36,58,102,8
+PUSHBUTTON      "注文入力(&O)...",IDC_ORDER_BUTTON,143,55,70,14      // 結果の表示と同じ行。幅は、文字列に合わせる (見積り 64 + 余裕)
+// ...
+DEFPUSHBUTTON   "OK",IDOK,109,97,50,14                                // 標準ボタンの行には、OK とキャンセルだけを置く
+PUSHBUTTON      "キャンセル",IDCANCEL,163,97,50,14
+```
 
 ### 4.5 単体テスト
 
@@ -1153,6 +1285,391 @@ TEST(OrderScreenModelTest, SetUnitPriceText_SameValue_DoesNotNotify)
 - **型付きの `DDX_Text` に戻したときの退行を防ぐ:** 静的には、`mfc-check` の検査 (型付きの `DDX_Text` と `DDV_*` の警告) で防ぐ (検査の追加は、別の変更)。
 - WinForms の `TextBox` も、同じ表で確かめる (`DataBindings` が、`string` のプロパティに結んでいるので、型変換の失敗は、そもそも起きない)。
 
+### 4.8 モードレスなダイアログ (即時反映)
+
+モードレスなダイアログは、開いたまま、メインの画面を操作できる。**入力のたびに、すぐ反映する** (確定の操作はない)。モーダルの例 (4.3) との違いは、次の 4 つである。
+
+| | モーダル (4.3) | モードレス (4.8) |
+|---|---|---|
+| 反映 | OK の `Commit()` で確定する | 入力のたびに、**正しければ、すぐ反映する**。不正な値は反映せず、誤りを示す |
+| 画面モデルの持ち主 | ダイアログを開く側が作り、閉じたら役目を終える | **メインの側が持ち、ダイアログより長く生きる。** ダイアログは、開くたびに、同じ画面モデルをつなぐ |
+| 画面モデルを変えるもの | そのダイアログだけ | **ダイアログの外も** (メインのビューの操作、メニューなど)。外から変わったら、ダイアログの入力欄を書き換える |
+| 閉じ方 | `EndDialog` | `DestroyWindow` と `delete this` (生成と破棄を、自分で管理する) |
+
+例は、メインのビューの表示倍率 (25〜400%) を変える「倍率」ダイアログで、edit とスライダーで入力する。
+
+#### 画面モデル
+
+「不正な値は反映しない」は、**画面モデルが、1 か所で決める。** 画面モデルは、入力欄の文字列 (`ZoomText`) と、反映済みの倍率 (`Zoom`) を、別に持つ。
+
+```cpp
+enum class ZoomProperty : int { ZoomText, Zoom, IsValid, All };
+
+class ZoomScreenModelInterface
+{
+public:
+    virtual ~ZoomScreenModelInterface() = default;
+
+    virtual int  AddHandler(std::function<void(int)> handler) = 0;
+    virtual void RemoveHandler(int id) = 0;
+
+    virtual std::wstring GetZoomText() const = 0;                // 状態 (入力欄。打った文字列そのもの)
+    virtual void SetZoomText(const std::wstring& text) = 0;      // 正しければ、すぐ反映する (Zoom が変わる)
+    virtual int GetZoom() const = 0;                             // 状態 (反映済みの倍率 %。メインのビューが、これで描く)
+
+    virtual bool IsValid() const = 0;                            // 入力欄の文字に、誤りがなければ true (空は、誤りではない)
+    virtual ValidationResult Validate() const = 0;
+
+    virtual void Reset() = 0;                                    // 操作 (100% に戻す)
+    virtual bool CanReset() const = 0;                           // 実行可否 (100% 以外のとき)
+};
+
+class ZoomScreenModel : public ZoomScreenModelInterface, private Observable
+{
+public:
+    static constexpr int MinZoom = 25;
+    static constexpr int MaxZoom = 400;
+    static constexpr int DefaultZoom = 100;
+
+    int AddHandler(std::function<void(int)> handler) override { return Observable::AddHandler(std::move(handler)); }
+    void RemoveHandler(int id) override { Observable::RemoveHandler(id); }
+
+    std::wstring GetZoomText() const override { return m_zoomText; }
+    int GetZoom() const override { return m_zoom; }
+
+    void SetZoomText(const std::wstring& text) override
+    {
+        if (m_zoomText == text) return;                          // 同じ値なら、何もしない
+        m_zoomText = text;
+        Raise(Id(ZoomProperty::ZoomText));
+        Raise(Id(ZoomProperty::IsValid));
+
+        // 正しいときだけ、反映する。不正な値は、Zoom を変えない (誤りは、Validate() が返す)
+        if (const auto zoom = ReadZoom(m_zoomText); zoom && *zoom != m_zoom)
+        {
+            m_zoom = *zoom;
+            Raise(Id(ZoomProperty::Zoom));                       // メインのビューが、これを受けて、描き直す
+        }
+    }
+
+    bool IsValid() const override { return Validate().empty(); }
+
+    ValidationResult Validate() const override
+    {
+        if (m_zoomText.empty()) return {};                       // 入力の途中 (空)。誤りではない。反映もしない
+        if (!IsDigits(m_zoomText))
+            return { { { Id(ZoomProperty::ZoomText) }, ZoomMessages::NotNumber() } };
+        if (!ReadZoom(m_zoomText))                               // 桁あふれも、範囲外
+            return { { { Id(ZoomProperty::ZoomText) }, ZoomMessages::OutOfRange(MinZoom, MaxZoom) } };
+        return {};
+    }
+
+    void Reset() override
+    {
+        m_zoomText = std::to_wstring(DefaultZoom);
+        m_zoom = DefaultZoom;
+        Raise(Id(ZoomProperty::All));                            // 複数の値が変わる操作は、最後に All を 1 回
+    }
+
+    bool CanReset() const override { return m_zoom != DefaultZoom; }
+
+private:
+    static constexpr int Id(ZoomProperty property) { return static_cast<int>(property); }
+
+    static bool IsDigits(const std::wstring& text)
+    {
+        return std::ranges::all_of(text, [](wchar_t c) { return c >= L'0' && c <= L'9'; });
+    }
+
+    // 数字だけで、範囲内のときだけ、倍率を返す (空・数字でない・範囲外・桁あふれは、空を返す)
+    static std::optional<int> ReadZoom(const std::wstring& text)
+    {
+        if (text.empty() || !IsDigits(text) || text.size() > 9) return std::nullopt;
+        const int value = std::stoi(text);
+        if (value < MinZoom || value > MaxZoom) return std::nullopt;
+        return value;
+    }
+
+    std::wstring m_zoomText = std::to_wstring(DefaultZoom);
+    int m_zoom = DefaultZoom;
+};
+```
+
+- **入力欄の文字 (`ZoomText`) と、反映済みの倍率 (`Zoom`) が、別の状態である。** 不正な入力 (`abc`) のあいだも、`Zoom` は直前の正しい値のままで、メインのビューは、変わらない。
+- 空は、誤りにも反映にもしない (打ち直している途中だから)。
+
+#### ダイアログ
+
+```cpp
+class ZoomDlg : public CDialog
+{
+public:
+    enum { IDD = IDD_ZOOM };
+    ZoomDlg(md::ZoomScreenModelInterface& model, std::function<void()> onClosed, CWnd* pParent);
+
+protected:
+    void DoDataExchange(CDataExchange* pDX) override;
+    BOOL OnInitDialog() override;
+    void OnOK() override;               // Enter では閉じない
+    void OnCancel() override;           // Esc で閉じる
+    void PostNcDestroy() override;
+    afx_msg void OnDestroy();
+    afx_msg void OnZoomEditChanged();
+    afx_msg void OnHScroll(UINT code, UINT pos, CScrollBar* bar);
+    afx_msg void OnReset();
+    DECLARE_MESSAGE_MAP()
+
+private:
+    // m_model、m_onClosed、CString m_zoomText、CSliderCtrl m_zoomSlider、int m_handlerId = 0、bool m_updating = true
+    void SyncFromModel();
+    void OnModelChanged();
+    void RefreshOutputs();
+    void ShowSlider(int zoom);
+};
+
+ZoomDlg::ZoomDlg(md::ZoomScreenModelInterface& model, std::function<void()> onClosed, CWnd* pParent)
+    : CDialog(IDD, pParent), m_model(model), m_onClosed(std::move(onClosed)) {}   // m_updating の初期値は true
+
+void ZoomDlg::DoDataExchange(CDataExchange* pDX)
+{
+    CDialog::DoDataExchange(pDX);
+    DDX_Text(pDX, IDC_ZOOM_EDIT, m_zoomText);           // CString で受ける。DDV は使わない
+    DDX_Control(pDX, IDC_ZOOM_SLIDER, m_zoomSlider);
+}
+
+BOOL ZoomDlg::OnInitDialog()
+{
+    CDialog::OnInitDialog();
+    m_zoomSlider.SetRange(md::ZoomScreenModel::MinZoom, md::ZoomScreenModel::MaxZoom);
+    m_handlerId = m_model.AddHandler([this](int) { OnModelChanged(); });   // 通知を受ける登録
+    SyncFromModel();                                    // 開くたびに、画面モデルの現在の値を映す
+    m_updating = false;
+    return TRUE;
+}
+
+void ZoomDlg::OnDestroy()
+{
+    m_model.RemoveHandler(m_handlerId);                 // 画面モデルは、ダイアログより長く生きる。閉じるときに、必ず解除する
+    CDialog::OnDestroy();
+}
+
+void ZoomDlg::OnCancel() { DestroyWindow(); }           // モードレスは、EndDialog ではなく、DestroyWindow
+void ZoomDlg::OnOK() {}                                 // Enter で、閉じない
+
+void ZoomDlg::PostNcDestroy()
+{
+    CDialog::PostNcDestroy();
+    if (m_onClosed) m_onClosed();                       // 持ち主に、閉じたことを知らせる (ポインターを、空にさせる)
+    delete this;                                        // new で作ったので、自分で破棄する
+}
+
+// edit に打ったとき。画面モデルへ渡す。正しければ、ここで、すぐ反映される
+void ZoomDlg::OnZoomEditChanged()
+{
+    if (m_updating) return;
+    m_updating = true;
+    UpdateData(TRUE);                                   // DDX: コントロール → メンバー (読むだけ)
+    m_model.SetZoomText(ToWString(m_zoomText));
+    ShowSlider(m_model.GetZoom());                      // スライダーは、反映済みの倍率に合わせる (不正な入力では、動かない)
+    RefreshOutputs();
+    m_updating = false;
+}
+
+// スライダーを動かしたとき。操作された側 (スライダー) の値を、画面モデルへ渡す
+void ZoomDlg::OnHScroll(UINT code, UINT pos, CScrollBar* bar)
+{
+    CDialog::OnHScroll(code, pos, bar);
+    if (m_updating) return;
+    m_updating = true;
+    m_model.SetZoomText(std::to_wstring(m_zoomSlider.GetPos()));
+    SyncFromModel();                                    // edit は、文字が違うときだけ書き換わる
+    m_updating = false;
+}
+
+void ZoomDlg::OnReset() { m_model.Reset(); }            // 操作を渡すだけ。結果は、通知 (OnModelChanged) で映る
+
+// 入力欄の変更への反応ではない通知。画面モデルが、ダイアログの外 (メインのビューなど) や、Reset で変わったとき
+void ZoomDlg::OnModelChanged()
+{
+    if (m_updating) return;                             // 自分の入力で起きた通知は、無視する
+    m_updating = true;
+    SyncFromModel();
+    m_updating = false;
+}
+
+void ZoomDlg::SyncFromModel()                           // 画面モデル → メンバー → コントロール
+{
+    m_zoomText = ToCString(m_model.GetZoomText());
+    UpdateData(FALSE);                                  // DDX。同じ文字なら、書き換えない
+    ShowSlider(m_model.GetZoom());
+    RefreshOutputs();
+}
+
+void ZoomDlg::ShowSlider(int zoom)
+{
+    if (m_zoomSlider.GetPos() != zoom) m_zoomSlider.SetPos(zoom);   // 違うときだけ書く
+}
+
+void ZoomDlg::RefreshOutputs()                          // 出力のコントロールだけ。誤りは、赤文字の static (View の選択)
+{
+    CString errorText;
+    for (const auto& error : m_model.Validate()) { errorText = ToCString(error.message); break; }
+    SetDlgItemText(IDC_ZOOM_ERROR_TEXT, errorText);
+    GetDlgItem(IDC_RESET_BUTTON)->EnableWindow(m_model.CanReset());
+}
+
+BEGIN_MESSAGE_MAP(ZoomDlg, CDialog)
+    ON_WM_DESTROY()
+    ON_WM_HSCROLL()
+    ON_EN_CHANGE(IDC_ZOOM_EDIT, &ZoomDlg::OnZoomEditChanged)
+    ON_BN_CLICKED(IDC_RESET_BUTTON, &ZoomDlg::OnReset)
+END_MESSAGE_MAP()
+```
+
+モーダル (4.3) との違いは、3 つである。
+
+- **画面モデルが、ダイアログの外から変わる。** そのため、`OnModelChanged` が、入力欄 (と、スライダー) を書き換える。自分の入力で起きた通知は、`m_updating` で無視する。
+- **`Commit` も OK もない。** `OnOK` は何もせず、`OnCancel` (Esc、閉じるボタン) が `DestroyWindow` する。
+- **`OnDestroy` で `RemoveHandler`、`PostNcDestroy` で持ち主に知らせて `delete this`。** 画面モデルは、ダイアログより長く生きる。解除を忘れると、閉じたあとの通知で、破棄されたダイアログを呼ぶ。
+
+誤りの見せ方は、ここでは、赤文字の static にした (View の選択。4.3 の「誤りの見せ方は、View が選ぶ」)。入力のたびに反映するので、メッセージボックスは向かない (打つたびに出てしまう)。
+
+#### ダイアログの配置 (UI ガイドライン)
+
+このダイアログは、**設定を即時に反映する画面**なので、OK やキャンセルのボタンを置かない (UI-CTL-010・014)。代わりに、次のようにする。
+
+- **変更が反映されたことを、画面上で分かるようにする** (UI-CTL-014)。メインのビューが、倍率の変更で、すぐ描き直される。
+- **閉じる操作は、反映済みの変更を取り消さない** (UI-CTL-014)。`OnCancel` (Esc、閉じるボタン) は、`DestroyWindow` するだけで、倍率を戻さない。
+- **既定値に戻す手段を置く** (UI-CTL-014)。「100%」ボタン (`Reset`) が、これに当たる。
+- 「閉じる」ボタンを置くときは、標準ボタンと同じく、ウィンドウ下端の行末側に置く (UI-LAY-006 の考え方)。「100%」のような、この画面固有のボタンは、閉じるボタンと混ぜず、操作の対象の近くに置く。
+- Esc、右上の閉じる操作、「閉じる」ボタンの動作は、同じ (閉じるだけ) にして、食い違わせない (UI-CTL-011)。
+
+#### 持ち主 (メインのフレーム) とビュー
+
+```cpp
+// フレーム: 画面モデルを持ち、ダイアログを開く
+void CMainFrame::OnViewZoom()                           // メニュー「倍率...」
+{
+    if (m_zoomDlg)                                      // すでに開いていれば、前面に出すだけ (2 つは開かない)
+    {
+        m_zoomDlg->ShowWindow(SW_SHOW);
+        m_zoomDlg->SetFocus();
+        return;
+    }
+    m_zoomDlg = new ZoomDlg(m_zoomModel, [this] { m_zoomDlg = nullptr; }, this);
+    m_zoomDlg->Create(ZoomDlg::IDD, this);              // モードレスで作る
+    m_zoomDlg->ShowWindow(SW_SHOW);
+}
+
+// ビュー: 画面モデルの倍率で描く。ダイアログが、開いていても閉じていても、同じ
+m_handlerId = m_zoomModel.AddHandler([this](int property)
+{
+    if (property == static_cast<int>(md::ZoomProperty::Zoom) || property == static_cast<int>(md::ZoomProperty::All))
+        Invalidate();                                   // 倍率が変わったときだけ、描き直す
+});
+```
+
+メインのビューのマウスホイールの操作や、メニューの「100%」も、同じ画面モデル (`SetZoomText` / `Reset`) を呼べばよい。ダイアログが開いていれば、`OnModelChanged` が、edit とスライダーを更新する。
+
+#### 単体テスト
+
+画面モデルは、ダイアログもビューも知らないので、反映の規則を、画面なしで確かめられる。
+
+```cpp
+TEST(ZoomScreenModelTest, SetZoomText_Valid_AppliesImmediately)
+{
+    ZoomScreenModel model;
+    model.SetZoomText(L"150");
+
+    EXPECT_EQ(model.GetZoom(), 150);                         // すぐ反映される
+    EXPECT_TRUE(model.Validate().empty());
+}
+
+TEST(ZoomScreenModelTest, SetZoomText_Invalid_DoesNotApplyAndReturnsAnError)
+{
+    ZoomScreenModel model;
+    model.SetZoomText(L"150");                               // 直前の、正しい値
+
+    for (const std::wstring text : { L"abc", L"10", L"401", L"99999999999" })
+    {
+        model.SetZoomText(text);
+
+        EXPECT_EQ(model.GetZoom(), 150);                     // 反映されず、直前の値のまま
+        EXPECT_EQ(model.Validate().size(), 1u);
+        EXPECT_EQ(model.GetZoomText(), text);                // 入力欄の文字は、打ったまま
+    }
+}
+
+TEST(ZoomScreenModelTest, SetZoomText_Empty_HasNoErrorAndDoesNotApply)
+{
+    ZoomScreenModel model;
+    model.SetZoomText(L"150");
+    model.SetZoomText(L"");
+
+    EXPECT_TRUE(model.Validate().empty());
+    EXPECT_EQ(model.GetZoom(), 150);
+}
+
+TEST(ZoomScreenModelTest, SetZoomText_Valid_NotifiesZoom)
+{
+    ZoomScreenModel model;
+    std::vector<int> received;
+    model.AddHandler([&received](int property) { received.push_back(property); });
+
+    model.SetZoomText(L"150");
+
+    // 入力欄・検査・反映済みの倍率。メインのビューは、Zoom だけを見て、描き直す
+    const std::vector<int> expected{ static_cast<int>(ZoomProperty::ZoomText), static_cast<int>(ZoomProperty::IsValid),
+                                     static_cast<int>(ZoomProperty::Zoom) };
+    EXPECT_EQ(received, expected);
+}
+
+TEST(ZoomScreenModelTest, SetZoomText_Invalid_DoesNotNotifyZoom)
+{
+    ZoomScreenModel model;
+    std::vector<int> received;
+    model.AddHandler([&received](int property) { received.push_back(property); });
+
+    model.SetZoomText(L"abc");
+
+    EXPECT_EQ(std::ranges::count(received, static_cast<int>(ZoomProperty::Zoom)), 0);   // ビューは、描き直さない
+}
+
+TEST(ZoomScreenModelTest, Reset_AfterZoom_RestoresDefaultAndNotifiesAllOnce)
+{
+    ZoomScreenModel model;
+    model.SetZoomText(L"150");
+    std::vector<int> received;
+    model.AddHandler([&received](int property) { received.push_back(property); });
+
+    model.Reset();
+
+    EXPECT_EQ(model.GetZoom(), 100);
+    EXPECT_EQ(model.GetZoomText(), L"100");
+    EXPECT_FALSE(model.CanReset());
+    ASSERT_EQ(received.size(), 1u);
+    EXPECT_EQ(received[0], static_cast<int>(ZoomProperty::All));
+}
+```
+
+#### 実機で確かめること
+
+| 操作 | 期待 |
+|---|---|
+| 倍率に `150` を打つ | メインのビューが、打った時点で、150% で描き直される。スライダーが動く |
+| `abc` や `401` を打つ | 赤文字の誤り。**ビューは変わらず**、直前の倍率のまま。スライダーも動かない |
+| 全部消す | 誤りは出ず、ビューも変わらない |
+| スライダーを動かす | ビューが、ドラッグ中に追従する。edit の数字が更新される。**Window メッセージが暴れず、値が乱れない** |
+| 「100%」ボタン (`Reset`) | edit・スライダー・ビューが、100 になる。ボタンが無効になる |
+| ダイアログを開いたまま、メインのビューで倍率を変える (ホイールなど) | ダイアログの edit とスライダーが、追従する。**書き戻しの連鎖が起きない** |
+| メニューを 2 回選ぶ | ダイアログが、2 つ開かない (前面に出るだけ) |
+| Esc で閉じる、閉じるボタンで閉じる | 閉じる。そのあとで、メインのビューの倍率を変えても、落ちない (`RemoveHandler` ができている) |
+| Enter を押す | 閉じない |
+| 閉じて、もう一度開く | 現在の倍率が、edit とスライダーに出ている |
+| ダイアログを開いたまま、メインのフレームを閉じる | 落ちない (子のダイアログが、いっしょに破棄される) |
+
+WinForms でも、同じ考え方である (`Form.Show(owner)`、画面モデルを持ち主が持ち、`DataBindings` で結ぶ。閉じるときに `DataBindings` を解除する)。
+
 ## 5. 二つを並べて比べる
 
 | | WinForms | MFC |
@@ -1201,11 +1718,14 @@ TEST(OrderScreenModelTest, SetUnitPriceText_SameValue_DoesNotNotify)
 5. Form / ダイアログを作る。WinForms は、コントロールと画面モデルの値の対応を、`DataBindings` で 1 行ずつ宣言する。MFC は、`DoDataExchange` に `DDX_Text` (`CString`) と `DDX_Control` を書き (DDV は書かない)、`LoadFromModel` / `SaveToModel` / `RefreshOutputs` を作る。どちらも、変わった値のコントロールだけを、違うときだけ更新する。
 6. 入口 (ダイアログを開く側) で、画面モデルを作って、Form / ダイアログに結ぶ。
 
+画面の配置 (ボタンの位置、既定のボタン、Tab 順) は、手順 5 で、`ui-design-review` のガイドラインに従って作り、作ったあとに、静的検査と付録 F のチェックリストで、レビューする。
+
 作業の途中で、「Form の中で、足りない値を補いたい」と感じたら、画面モデルに足りないものがある印である。Form の中で補わず、画面モデルに足してから (3 に戻って、テストから) 進める。
 
 ## 8. 関連する文書
 
 - `docs/UI-MODEL-GUIDE.md`: 設計の記録 (決定の経緯と、細かい規則。Fake の画面モデル、契約テスト、国際化の方針など)
+- `skills/ui-design-review/references/UI-Design-Guidelines.md`: UI デザインガイドライン (ボタンの配置、既定のボタン、Tab 順、ウィンドウの種類など)
 - `rules/winforms-view-model.md`: WinForms の規約
 - `rules/mfc-cpp.md`: MFC の規約
 - `docs/MIGRATION-SCREEN-MODEL.md`: 旧 Presenter 構成から、画面モデルへ移す手順
