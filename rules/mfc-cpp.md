@@ -100,6 +100,25 @@ paths:
 2. 経路は、コントロール → 画面モデル → 通知 → コントロールにする。ハンドラが別のコントロールを直接書き換えない。
 3. `SetWindowText` が `EN_CHANGE` を起こす再入を、更新中のフラグで防ぐ。
 
+### DDX / DDV (決定 2026-11-30)
+モーダルなダイアログの入力は、標準の `DoDataExchange` (DDX) を主軸にする。**DDX は使う。DDV は使わない。**
+- **DDV (`DDV_MaxChars`・`DDV_MinMax*`・自作の `DDV_` を含む) は、使わない。** DDV は、失敗すると、自分でメッセージボックスを出して `UpdateData` を失敗させる。画面モデルの検査 (`Validate()`) と、誤りの表示から外れ、同じ規則が 2 か所になるため。検査は、画面モデルの `Validate()` の 1 か所だけにする。
+  - 文字数の上限 (`DDV_MaxChars` が設定していた `EM_LIMITTEXT`) は、`OnInitDialog` で `CEdit::SetLimitText` を呼ぶ。上限の数は、画面モデルの公開の定数を使う (数を 2 か所に書かない)。
+- **`DDX_Text` は、`CString` のメンバーで受ける。** 数値・日付などの型付きのメンバーは、使わない。変換に失敗すると、MFC がメッセージボックスを出して `UpdateData` が失敗し、値が画面モデルに届かないため。数字かどうか・範囲は、`Validate()` が決める。
+  - **変換エラーの対処:** 型付きのメンバーの `DDX_Text` は、変換に失敗すると、MFC の固定の文章のメッセージボックスが出る。`EN_CHANGE` で `UpdateData(TRUE)` を呼ぶ画面では、打つたびに出る。そのため、**`CString` で受け、変換と検査は、画面モデルが行う** (数字でないことは、`Validate()` の誤り)。**数値の入力欄には、`ES_NUMBER` を付ける (決定 2026-11-30)。** 数字以外を打つ・貼り付けると、**OS (Common Controls) の標準のバルーン** (「許可されていない文字」「ここには数字のみ入力できます」) が出て、文字は入らない。このバルーンは、OS の標準の挙動として、**OS に任せる** (View の選択。文言は、OS の言語に従う)。数字以外は edit に入らないので、画面モデルには届かず、画面モデルの誤りとは、二重にならない。ただし、**`ES_NUMBER` は、補助である。** 範囲・桁あふれ・空・欄の組み合わせは防げないので、`Validate()` は、`ES_NUMBER` があっても、必ず検査する。アプリで文言を管理したい (多言語・用語の統一) 画面だけ、`ES_NUMBER` を付けず、画面モデルの `NotNumber` の誤りを、画面内に出す。型付きの値が要る処理は、画面モデルが、検査に通った文字列から変換する。`CWinApp::DoMessageBox` を上書きして、MFC のメッセージを横取りすることは、しない。`DDX_Control`・`DDX_Check`・`DDX_Radio`・`DDX_CBIndex` など、失敗しないものは使ってよい。
+- **メンバー変数は、DDX の受け渡し用の一時の値で、状態の持ち主ではない。** 持ち主は、画面モデル。メンバー ↔ 画面モデルは、`LoadFromModel()` / `SaveToModel()` の 2 つの関数に、まとめる。
+- **流れ:** `OnInitDialog` は、`LoadFromModel()` → `UpdateData(FALSE)`。OK のときは、`UpdateData(TRUE)` → `SaveToModel()` → `Commit()`。`Commit()` が `false` なら、閉じない。
+- **`OnOK` は、`CDialog::OnOK()` を呼ばず、`EndDialog(IDOK)` で閉じる** (`CDialog::OnOK()` は、中でもう一度 `UpdateData(TRUE)` を呼ぶため)。
+- **即時反映が要る画面:** 入力欄の `EN_CHANGE` でも、同じ `UpdateData(TRUE)` → `SaveToModel()` を行う (DDX は、コントロールを読むだけ)。通知を受けたら、**出力のコントロール (小計・誤りの文章・OK の有効・無効など) だけ**を、違うときだけ更新する。**入力欄は、自分の入力への反応で起きた通知からは、書き戻さない** (画面モデルが自分で値を変えたとき (`Clear` など) や、ほかの画面が変えたときだけ、`LoadFromModel()` → `UpdateData(FALSE)`)。スピンやスライダーなど、連動するコントロールの値が、乱れないようにするため。
+- **再入:** 更新中のフラグ (`m_updating`) で、`EN_CHANGE` と `OnModelChanged` の戻りを止める。初期値は `true` にし、`OnInitDialog` の終わりで `false` にする (`CDialog::OnInitDialog` が `UpdateData(FALSE)` を呼ぶ間の通知を止める)。
+- **誤りの見せ方は、View (ダイアログ) が選ぶ。** 画面モデルは、誤りの文章と対象の欄 (`properties`) を返すだけで、見せ方を決めない。どちらを選んでもよい (画面ごとに選ぶ。併用もできる)。
+  - **画面内の表示:** 赤文字の static (誤りの欄)、対象の欄の強調など。即時反映の画面に向く。
+  - **メッセージボックス:** `AfxMessageBox` を、ダイアログが自分で出してよい。**DDV の失敗と同じ見せ方** (メッセージボックス + 先頭の誤りの欄へフォーカスして全選択) にもできる。OK のときの `Commit()` が `false` のときに向く。
+  - どちらでも、文章は `Validate()` のもの。**DDV を使うことと、DDV と同じ見せ方をすることは、別である。** 前者は禁止 (上のとおり)、後者は、View の選択として可。メッセージボックスを出してよいのは、View (ダイアログ) だけで、画面モデルは出さない。
+- `mfc-check`: 画面モデルのダイアログに、`DDV_*` と、型付きのメンバーの `DDX_Text` があれば、警告する (検査の追加は、別の変更)。`DDX_` / `DDV_` の ID を見る既存の検査 (`UI003`・`DLG001`) は、そのまま効く。
+
+- **モードレスなダイアログ:** 画面モデルは、持ち主 (メインのフレームなど) が持ち、ダイアログより長く生きる。ダイアログは、`OnInitDialog` で `AddHandler`、`OnDestroy` で必ず `RemoveHandler` する。`OnOK` は閉じず (Enter で閉じない)、`OnCancel` で `DestroyWindow()`、`PostNcDestroy()` で持ち主に知らせて `delete this`。入力のたびに反映し、**不正な値は反映せず** (入力欄の文字と、反映済みの値を、別の状態にする)、誤りを示す。例は、`docs/SCREEN-MODEL-HOWTO.md` の 4.8。
+
 ### 検査・失敗・文章 (C++ の書き方)
 契約は `winforms-view-model.md` の 2 章のとおり (C# は、標準の `ValidationResult` を使う)。C++ では、**取得に `Get` を付け** (`GetFailure()`)、述語は `Is` / `Can` (`IsValid()`、`CanSave()`)。
 - **文字列の型: 契約は `std::wstring`。** `CString` を、画面モデルの契約 (公開する文章・名前・状態) に出さない (MFC を使わないロジック層でも使える。`CString` の型が、プロジェクトの文字セットで揺らぐ (Unicode は `CStringW`、MBCS は `CStringA`) のも避けられる)。ロジック層・データ層の内部では、`CString` を使ってよい (MFC を許容する構成)。
