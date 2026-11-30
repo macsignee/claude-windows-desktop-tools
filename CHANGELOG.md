@@ -2,6 +2,19 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.112.0] 2026-12-01 (MFC のダイアログと画面モデルのひな形を、手引き (docs/SCREEN-MODEL-HOWTO.md) の形に合わせた。**生成物の変更**)
+
+- **きっかけ:** 手引き (PR #317・#318) で、MFC のダイアログの標準を、「標準の DDX (`DDX_Text`、`CString`) を主軸にし、DDV は使わない。入力欄の `EN_CHANGE` で `UpdateData(TRUE)` → `SaveToModel`、出力のコントロールだけを更新する」と決めた。生成されるひな形は、まだ、全コントロールを書き換える形 (`ApplyControls`) で、入力も `GetDlgItemText` だった。
+- **変えたこと (新しく生成するものだけ。画面の見た目・コントロール ID・UI テストの振る舞いは変えない):**
+  - **MFC のダイアログ 2 か所** (`new_solution.py` の `SampleDlg` (mfc-dialog のメイン)、`add_ui_host.py` の `GreetingDialog` (UI DLL))。`DoDataExchange` に `DDX_Text` (`CString` の `m_name`)。入力欄の `EN_CHANGE` は `OnInputChanged` (`UpdateData(TRUE)` → `SaveToModel` → `RefreshOutputs`)。`OnModelChanged` は、画面モデルが自分で値を変えたとき (`Clear`) だけ、`LoadFromModel` → `UpdateData(FALSE)`。出力 (挨拶・誤り・クリアの可否) は、`ShowText` で違うときだけ書く。`m_updating` の初期値は `true` (`OnInitDialog` の終わりで `false`)。`ApplyControls` は廃止。
+  - **画面モデルのひな形** (`GreetingScreenModel` / `SampleScreenModel`)。`SetName` は、`Update` で、変えた欄 (`Name`) と、そこから決まる値 (`Greeting`・`CanClear`・`IsValid`) を通知する。`Clear` は `All` を 1 回通知する。
+  - **単体テストのひな形:** 通知のテストを、「変えた欄と、そこから決まる値」と「`Clear` は `All` を 1 回」に分け、8 件 → 9 件。
+  - **生成される `CLAUDE.md`・`docs/DESIGN.md`:** 新しい形の説明を追記。
+- **入れなかったこと:** 文字数の上限の `SetLimitText` は、入れない (サンプルの「名前が長すぎる」の誤りを、打って確かめられなくなり、挙動が変わるため。手引きの 4.3 に、書き方がある)。`DoDataExchange` に検査 (`Validate`) を入れる形 (手引きの「検査を行う場所は、2 つある」) は、`pDX->Fail()` の挙動が未確認なので、実機確認のあとの別の変更にする。WinForms の `MainForm` (`DataBindings`) は、次の変更。
+- **契約の変更:** 生成されるダイアログ・画面モデル・単体テストの中身が変わる。既存のソリューションは、影響しない (手で直さなくてよい)。
+- **確認:** `tests/add_ui_host_test.sh` (40 → 46 件)、`tests/new_solution_test.sh` (+4) を先に書いて落ちることを確かめ、実装して通した。`mfc-check` (error 0 / warning 0)、`ui_guideline_check.py` (新しい 2 つの指摘なし) は、生成物に対して通る。**生成したコードのビルドと実行 (生成される UI テストを含む) は、この環境ではできていない。実機で、確認用のソリューションを生成して確かめる必要がある。**
+- **配布:** `install.sh --skills-only` (`new-solution`・`cpp-test-first`)。
+
 ## [2.111.0] 2026-11-30 (UI ガイドラインの静的検査に、ボタンの並び・位置 (UI-LAY-006) と、文字切れのおそれ (UI-LAY-005) を足した。**検査の追加 (info)**)
 
 - **きっかけ:** `OrderForm` や、メインのダイアログに足したボタンで、OK とキャンセルの位置がそろわない・機能のボタンが標準ボタンの行に混ざる・文字が切れる、が起きた。ガイドライン (文章) を読んでも守られず、静的検査 (`ui_guideline_check.py`) は、これらを検査していなかった (UI-LAY-005 は、WPF の Canvas だけ)。

@@ -1698,20 +1698,28 @@ protected:
 
     afx_msg void OnDestroy();
     afx_msg HBRUSH OnCtlColor(CDC* dc, CWnd* wnd, UINT ctlColor);
-    afx_msg void OnNameChanged();
+    afx_msg void OnInputChanged();
     afx_msg void OnClear();
     DECLARE_MESSAGE_MAP()
 
 private:
-    // 画面モデルの通知を受けたとき。更新は、ここ (ApplyControls) に集める。
-    void OnModelChanged(int property);
+    // 画面モデルが、自分で値を変えたとき (Clear など)。入力欄の変更への反応ではない通知で、入力欄を書き戻す。
+    void OnModelChanged();
 
-    // 画面モデルの状態を、コントロールへ反映する (名前、挨拶、誤りの文章、クリアの有効・無効)。
-    void ApplyControls();
+    // メンバー (DDX の受け渡し用の一時の値。状態の持ち主は、画面モデル) と、画面モデルの間。
+    void LoadFromModel();
+    void SaveToModel();
 
+    // 出力のコントロール (挨拶、誤りの文章、クリアの有効・無効) だけを、更新する。入力欄は、書かない。
+    void RefreshOutputs();
+
+    // 違うときだけ書く (同じ文字を書き戻すと、再描画と通知が、無駄に起きる)。
+    void ShowText(int id, const CString& text);
+
+    CString m_name;            // DDX の受け渡し用 (DDX_Text。DDV は使わない)
     @@NS@@::SampleScreenModelInterface& m_model;
     int m_handlerId = 0;
-    bool m_updating = false;   // コントロールを更新している間は、EN_CHANGE を、画面モデルへ戻さない
+    bool m_updating = true;    // 初期値は true。OnInitDialog の終わりで false にする (CDialog::OnInitDialog の UpdateData(FALSE) の間の通知を止める)
 };
 ''',
     'SampleDlg.cpp': '''#include "pch.h"
@@ -1729,11 +1737,14 @@ SampleDlg::SampleDlg(@@NS@@::SampleScreenModelInterface& model, CWnd* pParent)
 void SampleDlg::DoDataExchange(CDataExchange* pDX)
 {
     CDialog::DoDataExchange(pDX);
+    // 標準の DDX。CString のメンバーで受ける (変換で失敗しない)。DDV と、型付きのメンバーの DDX_Text は使わない
+    // (失敗すると、MFC がメッセージボックスを出し、画面モデルの検査 (Validate) と誤りの表示から外れるため)。
+    DDX_Text(pDX, IDC_NAME_EDIT, m_name);
 }
 
 BOOL SampleDlg::OnInitDialog()
 {
-    CDialog::OnInitDialog();
+    CDialog::OnInitDialog();     // 中で UpdateData(FALSE) が走る (メンバーは、まだ空。m_updating が true なので、通知は止まる)
 
     // アプリのアイコン (res\\<名前>.ico。IDR_MAINFRAME) を、タイトルバーとタスクバーに設定する。
     // CDialog は、アイコンを、自動では読み込まない (ウィザードのダイアログベースのアプリも、同じ)。
@@ -1741,8 +1752,11 @@ BOOL SampleDlg::OnInitDialog()
     SetIcon(icon, TRUE);     // 大きいアイコン (タスクバー、Alt+Tab)
     SetIcon(icon, FALSE);    // 小さいアイコン (タイトルバー)
 
-    m_handlerId = m_model.AddHandler([this](int property) { OnModelChanged(property); });
-    ApplyControls();
+    m_handlerId = m_model.AddHandler([this](int) { OnModelChanged(); });   // 通知を受ける登録
+    LoadFromModel();             // 画面モデル → メンバー
+    UpdateData(FALSE);           // メンバー → コントロール (DDX)
+    RefreshOutputs();
+    m_updating = false;
     return TRUE;
 }
 
@@ -1764,41 +1778,55 @@ HBRUSH SampleDlg::OnCtlColor(CDC* dc, CWnd* wnd, UINT ctlColor)
     return brush;
 }
 
-void SampleDlg::OnNameChanged()
+void SampleDlg::OnInputChanged()
 {
     if (m_updating)
     {
         return;
     }
-    CString name;
-    GetDlgItemText(IDC_NAME_EDIT, name);
-    m_model.SetName(ToWString(name));
+    m_updating = true;
+    UpdateData(TRUE);            // DDX: コントロール → メンバー (読むだけ)
+    SaveToModel();               // メンバー → 画面モデル (通知は、m_updating が止める)
+    RefreshOutputs();            // 出力のコントロールだけを更新する
+    m_updating = false;
 }
 
 void SampleDlg::OnClear()
 {
-    m_model.Clear();
+    m_model.Clear();             // 結果は、通知 (OnModelChanged) で、入力欄に映る
     // クリアボタンが無効になるので、フォーカスを入力欄へ戻す。
     GetDlgItem(IDC_NAME_EDIT)->SetFocus();
 }
 
-void SampleDlg::OnModelChanged(int /*property*/)
+// 画面モデルが、自分で値を変えたとき (Clear など)。入力欄の変更への反応ではない通知で、入力欄を書き戻す。
+void SampleDlg::OnModelChanged()
 {
-    ApplyControls();
+    if (m_updating)
+    {
+        return;
+    }
+    m_updating = true;
+    LoadFromModel();
+    UpdateData(FALSE);           // DDX: メンバー → コントロール
+    RefreshOutputs();
+    m_updating = false;
 }
 
-void SampleDlg::ApplyControls()
+// メンバーは、DDX の受け渡し用の一時の値。状態の持ち主は、画面モデル。
+void SampleDlg::LoadFromModel()
 {
-    m_updating = true;
+    m_name = ToCString(m_model.GetName());
+}
 
-    CString current;
-    GetDlgItemText(IDC_NAME_EDIT, current);
-    const CString name = ToCString(m_model.GetName());
-    if (current != name)
-    {
-        SetDlgItemText(IDC_NAME_EDIT, name);
-    }
-    SetDlgItemText(IDC_GREETING_TEXT, ToCString(m_model.GetGreeting()));
+void SampleDlg::SaveToModel()
+{
+    m_model.SetName(ToWString(m_name));
+}
+
+// 出力のコントロール (挨拶、誤りの文章、クリアの有効・無効) だけを更新する。入力欄は、書かない。
+void SampleDlg::RefreshOutputs()
+{
+    ShowText(IDC_GREETING_TEXT, ToCString(m_model.GetGreeting()));
 
     // 検査の誤り: 最初の 1 件の文章を表示する (欄ごとの表示は、誤りの対象の欄 (properties) で振り分ける)。
     CString error;
@@ -1807,18 +1835,27 @@ void SampleDlg::ApplyControls()
         error = ToCString(e.message);
         break;
     }
-    SetDlgItemText(IDC_ERROR_TEXT, error);
+    ShowText(IDC_ERROR_TEXT, error);
 
     // 有効・無効は、最後に、まとめて適用する (CanXxx は、複数の値に依存するので、更新漏れを防ぐ)。
     GetDlgItem(IDC_CLEAR_BUTTON)->EnableWindow(m_model.CanClear());
+}
 
-    m_updating = false;
+// 違うときだけ書く (同じ文字を書き戻すと、再描画と通知が、無駄に起きる)。
+void SampleDlg::ShowText(int id, const CString& text)
+{
+    CString current;
+    GetDlgItemText(id, current);
+    if (current != text)
+    {
+        SetDlgItemText(id, text);
+    }
 }
 
 BEGIN_MESSAGE_MAP(SampleDlg, CDialog)
     ON_WM_DESTROY()
     ON_WM_CTLCOLOR()
-    ON_EN_CHANGE(IDC_NAME_EDIT, &SampleDlg::OnNameChanged)
+    ON_EN_CHANGE(IDC_NAME_EDIT, &SampleDlg::OnInputChanged)
     ON_BN_CLICKED(IDC_CLEAR_BUTTON, &SampleDlg::OnClear)
 END_MESSAGE_MAP()
 ''',
@@ -1986,7 +2023,7 @@ UI / メイン → ロジック → データ (のインターフェース)
     mfc_rule = ('- MFC を使うコード (MFC のメイン、MFC の層) は、`.claude/rules/mfc-cpp.md` も読んでから書く (ウィザード生成の `*Dlg` / `*View` / `*Doc` / `MainFrm` 以外のファイルでは、自動では読み込まれない)。\n'
                 if is_mfc else f'- このソリューションは、MFC を使わない{" (Win32 API と C++)" if kind == KIND["win32"] else ""}。MFC の規約 (`mfc-cpp.md`) は、適用しない。MFC のクラス (`CString` `CWnd` など) を、持ち込まない。\n')
     where = f'ロジック層 `{dict(layers)["logic"]}`' if 'logic' in dict(layers) else f'メイン `{name}`'
-    sm_rule = (f'- **画面の状態と規則 (挨拶の文、入力の検査、クリアの有効・無効) は、画面モデル (`SampleScreenModel`。すべての画面で必須) に置く。** {where} の `SampleScreenModel.h` / `SampleScreenModelInterface.h` / `SampleMessages.h` (ヘッダーだけ。MFC の型を使わない)。ダイアログ (`SampleDlg`) は、`SampleScreenModelInterface&` を受け取り、状態を表示して操作を呼ぶだけ (通知は `Observable.h`。`OnInitDialog` で `AddHandler`、`OnDestroy` で `RemoveHandler`)。文字列は `std::wstring` で、MFC 側の境界で `ScreenModelUi.h` の `ToCString` / `ToWString` が変換する。規則は、単体テストで確かめ、UI テストは、つながりと主要な操作だけを確かめる。詳細は、規約 `mfc-cpp.md`。\n'
+    sm_rule = (f'- **画面の状態と規則 (挨拶の文、入力の検査、クリアの有効・無効) は、画面モデル (`SampleScreenModel`。すべての画面で必須) に置く。** {where} の `SampleScreenModel.h` / `SampleScreenModelInterface.h` / `SampleMessages.h` (ヘッダーだけ。MFC の型を使わない)。ダイアログ (`SampleDlg`) は、`SampleScreenModelInterface&` を受け取り、状態を表示して操作を呼ぶだけ (通知は `Observable.h`。`OnInitDialog` で `AddHandler`、`OnDestroy` で `RemoveHandler`)。入力は、標準の `DoDataExchange` (`DDX_Text`。`CString` のメンバー。**DDV と、型付きのメンバーの `DDX_Text` は使わない。** 検査は、画面モデルの `Validate()` の 1 か所) で読む。入力欄の `EN_CHANGE` で `UpdateData(TRUE)` → `SaveToModel()` し、出力のコントロール (挨拶・誤りの文章・クリアの有効・無効) だけを `RefreshOutputs` で更新する (違うときだけ書く)。入力欄は、画面モデルが自分で値を変えたとき (`Clear` など) だけ、`OnModelChanged` で書き戻す。文字列は `std::wstring` で、MFC 側の境界で `ScreenModelUi.h` の `ToCString` / `ToWString` が変換する。規則は、単体テストで確かめ、UI テストは、つながりと主要な操作だけを確かめる。詳細は、規約 `mfc-cpp.md`。\n'
                if kind == KIND['mfc-dialog'] else '')
     out += f"""
 ## 規約

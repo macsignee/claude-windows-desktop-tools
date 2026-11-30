@@ -236,13 +236,7 @@ namespace @@SNS@@
 
         void SetName(const std::wstring& name) override
         {
-            if (m_name == name)
-            {
-                return;
-            }
-            m_name = name;
-            // 名前と、そこから決まる値 (挨拶・クリア・検査) が変わるので、全体を 1 回通知する。
-            Raise(static_cast<int>(GreetingProperty::All));
+            Update(m_name, name, GreetingProperty::Name);
         }
 
         std::wstring GetGreeting() const override
@@ -272,11 +266,32 @@ namespace @@SNS@@
 
         void Clear() override
         {
-            SetName(L"");
+            if (m_name.empty())
+            {
+                return;
+            }
+            m_name.clear();
+            // 複数の値 (名前・挨拶・クリアの可否・検査) が変わる操作は、最後に、全体 (All) を 1 回だけ通知する。
+            Raise(static_cast<int>(GreetingProperty::All));
         }
 
     private:
         static constexpr int MAX_NAME_LENGTH = 20;
+
+        // 入力欄の値を入れ替え、変えた欄と、そこから決まる値の変更を、通知する。欄が増えても、setter は 1 行で済む。
+        void Update(std::wstring& field, const std::wstring& value, GreetingProperty property)
+        {
+            if (field == value)
+            {
+                return;                                              // 同じ値なら、何もしない (通知も出さない)
+            }
+            field = value;
+            Raise(static_cast<int>(property));                       // 変えた欄
+            // 入力欄が変わると、これらも変わる。入力欄に共通なので、setter ごとではなく、ここ 1 か所に並べる。
+            Raise(static_cast<int>(GreetingProperty::Greeting));
+            Raise(static_cast<int>(GreetingProperty::CanClear));
+            Raise(static_cast<int>(GreetingProperty::IsValid));
+        }
 
         std::wstring m_name;
     };
@@ -337,7 +352,7 @@ TEST(GreetingScreenModelTest, Clear_NameSet_ClearsNameAndDisablesClear)
     EXPECT_FALSE(model.CanClear());
 }
 
-TEST(GreetingScreenModelTest, SetName_Changed_NotifiesAll)
+TEST(GreetingScreenModelTest, SetName_Changed_NotifiesTheFieldAndDerivedValues)
 {
     GreetingScreenModel model;
     std::vector<int> received;
@@ -345,7 +360,22 @@ TEST(GreetingScreenModelTest, SetName_Changed_NotifiesAll)
 
     model.SetName(L"太郎");
 
-    ASSERT_EQ(received.size(), 1u);
+    // 変えた欄 (Name) と、そこから決まる値 (挨拶・クリアの可否・検査)。ダイアログは、通知を受けて、出力を更新する。
+    const std::vector<int> expected{ static_cast<int>(GreetingProperty::Name), static_cast<int>(GreetingProperty::Greeting),
+                                     static_cast<int>(GreetingProperty::CanClear), static_cast<int>(GreetingProperty::IsValid) };
+    EXPECT_EQ(received, expected);
+}
+
+TEST(GreetingScreenModelTest, Clear_NameSet_NotifiesAllOnce)
+{
+    GreetingScreenModel model;
+    model.SetName(L"太郎");
+    std::vector<int> received;
+    model.AddHandler([&received](int property) { received.push_back(property); });
+
+    model.Clear();
+
+    ASSERT_EQ(received.size(), 1u);                              // 複数の値が変わる操作は、All を 1 回だけ
     EXPECT_EQ(received[0], static_cast<int>(GreetingProperty::All));
 }
 
@@ -456,24 +486,33 @@ public:
     GreetingDialog(@@SNS@@::GreetingScreenModelInterface& model, CWnd* parent = nullptr);
 
 protected:
+    void DoDataExchange(CDataExchange* pDX) override;
     BOOL OnInitDialog() override;
 
     afx_msg void OnDestroy();
     afx_msg HBRUSH OnCtlColor(CDC* dc, CWnd* wnd, UINT ctlColor);
-    afx_msg void OnNameChanged();
+    afx_msg void OnInputChanged();
     afx_msg void OnClear();
     DECLARE_MESSAGE_MAP()
 
 private:
-    // 画面モデルの通知を受けたとき。更新は、ここ (ApplyControls) に集める。
-    void OnModelChanged(int property);
+    // 画面モデルが、自分で値を変えたとき (Clear など)。入力欄の変更への反応ではない通知で、入力欄を書き戻す。
+    void OnModelChanged();
 
-    // 画面モデルの状態を、コントロールへ反映する (名前、挨拶、誤りの文章、クリアの有効・無効)。
-    void ApplyControls();
+    // メンバー (DDX の受け渡し用の一時の値。状態の持ち主は、画面モデル) と、画面モデルの間。
+    void LoadFromModel();
+    void SaveToModel();
 
+    // 出力のコントロール (挨拶、誤りの文章、クリアの有効・無効) だけを、更新する。入力欄は、書かない。
+    void RefreshOutputs();
+
+    // 違うときだけ書く (同じ文字を書き戻すと、再描画と通知が、無駄に起きる)。
+    void ShowText(int id, const CString& text);
+
+    CString m_name;            // DDX の受け渡し用 (DDX_Text。DDV は使わない)
     @@SNS@@::GreetingScreenModelInterface& m_model;
     int m_handlerId = 0;
-    bool m_updating = false;   // コントロールを更新している間は、EN_CHANGE を、画面モデルへ戻さない
+    bool m_updating = true;    // 初期値は true。OnInitDialog の終わりで false にする (CDialog::OnInitDialog の UpdateData(FALSE) の間の通知を止める)
 };
 '''
 
@@ -489,11 +528,22 @@ GreetingDialog::GreetingDialog(@@SNS@@::GreetingScreenModelInterface& model, CWn
 {
 }
 
+void GreetingDialog::DoDataExchange(CDataExchange* pDX)
+{
+    CDialog::DoDataExchange(pDX);
+    // 標準の DDX。CString のメンバーで受ける (変換で失敗しない)。DDV と、型付きのメンバーの DDX_Text は使わない
+    // (失敗すると、MFC がメッセージボックスを出し、画面モデルの検査 (Validate) と誤りの表示から外れるため)。
+    DDX_Text(pDX, IDC_GREETING_NAME_EDIT, m_name);
+}
+
 BOOL GreetingDialog::OnInitDialog()
 {
-    CDialog::OnInitDialog();
-    m_handlerId = m_model.AddHandler([this](int property) { OnModelChanged(property); });
-    ApplyControls();
+    CDialog::OnInitDialog();     // 中で UpdateData(FALSE) が走る (メンバーは、まだ空。m_updating が true なので、通知は止まる)
+    m_handlerId = m_model.AddHandler([this](int) { OnModelChanged(); });   // 通知を受ける登録
+    LoadFromModel();             // 画面モデル → メンバー
+    UpdateData(FALSE);           // メンバー → コントロール (DDX)
+    RefreshOutputs();
+    m_updating = false;
     return TRUE;
 }
 
@@ -515,41 +565,55 @@ HBRUSH GreetingDialog::OnCtlColor(CDC* dc, CWnd* wnd, UINT ctlColor)
     return brush;
 }
 
-void GreetingDialog::OnNameChanged()
+void GreetingDialog::OnInputChanged()
 {
     if (m_updating)
     {
         return;
     }
-    CString name;
-    GetDlgItemText(IDC_GREETING_NAME_EDIT, name);
-    m_model.SetName(ToWString(name));
+    m_updating = true;
+    UpdateData(TRUE);            // DDX: コントロール → メンバー (読むだけ)
+    SaveToModel();               // メンバー → 画面モデル (通知は、m_updating が止める)
+    RefreshOutputs();            // 出力のコントロールだけを更新する
+    m_updating = false;
 }
 
 void GreetingDialog::OnClear()
 {
-    m_model.Clear();
+    m_model.Clear();             // 結果は、通知 (OnModelChanged) で、入力欄に映る
     // クリアボタンが無効になるので、フォーカスを入力欄へ戻す。
     GetDlgItem(IDC_GREETING_NAME_EDIT)->SetFocus();
 }
 
-void GreetingDialog::OnModelChanged(int /*property*/)
+// 画面モデルが、自分で値を変えたとき (Clear など)。入力欄の変更への反応ではない通知で、入力欄を書き戻す。
+void GreetingDialog::OnModelChanged()
 {
-    ApplyControls();
+    if (m_updating)
+    {
+        return;
+    }
+    m_updating = true;
+    LoadFromModel();
+    UpdateData(FALSE);           // DDX: メンバー → コントロール
+    RefreshOutputs();
+    m_updating = false;
 }
 
-void GreetingDialog::ApplyControls()
+// メンバーは、DDX の受け渡し用の一時の値。状態の持ち主は、画面モデル。
+void GreetingDialog::LoadFromModel()
 {
-    m_updating = true;
+    m_name = ToCString(m_model.GetName());
+}
 
-    CString current;
-    GetDlgItemText(IDC_GREETING_NAME_EDIT, current);
-    const CString name = ToCString(m_model.GetName());
-    if (current != name)
-    {
-        SetDlgItemText(IDC_GREETING_NAME_EDIT, name);
-    }
-    SetDlgItemText(IDC_GREETING_TEXT, ToCString(m_model.GetGreeting()));
+void GreetingDialog::SaveToModel()
+{
+    m_model.SetName(ToWString(m_name));
+}
+
+// 出力のコントロール (挨拶、誤りの文章、クリアの有効・無効) だけを更新する。入力欄は、書かない。
+void GreetingDialog::RefreshOutputs()
+{
+    ShowText(IDC_GREETING_TEXT, ToCString(m_model.GetGreeting()));
 
     // 検査の誤り: 最初の 1 件の文章を表示する (欄ごとの表示は、誤りの対象の欄 (properties) で振り分ける)。
     CString error;
@@ -558,18 +622,27 @@ void GreetingDialog::ApplyControls()
         error = ToCString(e.message);
         break;
     }
-    SetDlgItemText(IDC_GREETING_ERROR_TEXT, error);
+    ShowText(IDC_GREETING_ERROR_TEXT, error);
 
     // 有効・無効は、最後に、まとめて適用する (CanXxx は、複数の値に依存するので、更新漏れを防ぐ)。
     GetDlgItem(IDC_GREETING_CLEAR_BUTTON)->EnableWindow(m_model.CanClear());
+}
 
-    m_updating = false;
+// 違うときだけ書く (同じ文字を書き戻すと、再描画と通知が、無駄に起きる)。
+void GreetingDialog::ShowText(int id, const CString& text)
+{
+    CString current;
+    GetDlgItemText(id, current);
+    if (current != text)
+    {
+        SetDlgItemText(id, text);
+    }
 }
 
 BEGIN_MESSAGE_MAP(GreetingDialog, CDialog)
     ON_WM_DESTROY()
     ON_WM_CTLCOLOR()
-    ON_EN_CHANGE(IDC_GREETING_NAME_EDIT, &GreetingDialog::OnNameChanged)
+    ON_EN_CHANGE(IDC_GREETING_NAME_EDIT, &GreetingDialog::OnInputChanged)
     ON_BN_CLICKED(IDC_GREETING_CLEAR_BUTTON, &GreetingDialog::OnClear)
 END_MESSAGE_MAP()
 @@SHOW@@'''
@@ -713,7 +786,7 @@ def claude_md_section(ui, host, kind, logic):
     else:
         out += '- 拡張 DLL の画面は、ホスト (MFC の exe。`UseOfMfc=Dynamic`) のリソースの検索の列に入る。ホストの ID は、3000 より小さい値にする。\n'
     where = f'ロジック層 `{logic["name"]}`' if logic else f'UI DLL `{ui}`'
-    out += f'- **画面の状態と規則 (挨拶の文、入力の検査、クリアの有効・無効) は、画面モデル (`GreetingScreenModel`。**すべての画面で必須**) に置く。** {where} の `GreetingScreenModel.h` / `GreetingScreenModelInterface.h` / `GreetingMessages.h` (ヘッダーだけ。MFC の型を使わない)。ダイアログは、`GreetingScreenModelInterface&` を受け取り、状態を表示して操作を呼ぶだけ。通知は `Observable.h` (`AddHandler` / `RemoveHandler` / 複数の値を変える操作は最後に全体を 1 回)、誤りは `ScreenModelSupport.h` (`ValidationError`、`RepositoryException`)。文字列は `std::wstring` で、MFC 側の境界で `ScreenModelUi.h` の `ToCString` / `ToWString` が変換する (MBCS でも、ここだけで吸収する)。規則は、単体テスト (`TestGreetingScreenModel.cpp`) で確かめ、UI テストは、つながりと主要な操作だけを確かめる。詳細は、規約 `mfc-cpp.md`。\n'
+    out += f'- **画面の状態と規則 (挨拶の文、入力の検査、クリアの有効・無効) は、画面モデル (`GreetingScreenModel`。**すべての画面で必須**) に置く。** {where} の `GreetingScreenModel.h` / `GreetingScreenModelInterface.h` / `GreetingMessages.h` (ヘッダーだけ。MFC の型を使わない)。ダイアログは、`GreetingScreenModelInterface&` を受け取り、状態を表示して操作を呼ぶだけ。入力は、標準の `DoDataExchange` (`DDX_Text`。`CString` のメンバー。**DDV と、型付きのメンバーの `DDX_Text` は使わない。** 検査は、画面モデルの `Validate()` の 1 か所) で読む。入力欄の `EN_CHANGE` で `UpdateData(TRUE)` → `SaveToModel()` し、出力のコントロール (挨拶・誤りの文章・クリアの有効・無効) だけを `RefreshOutputs` で更新する (違うときだけ書く)。入力欄は、画面モデルが自分で値を変えたとき (`Clear` など) だけ、`OnModelChanged` で書き戻す。通知は `Observable.h` (`AddHandler` / `RemoveHandler` / 複数の値を変える操作は最後に全体を 1 回)、誤りは `ScreenModelSupport.h` (`ValidationError`、`RepositoryException`)。文字列は `std::wstring` で、MFC 側の境界で `ScreenModelUi.h` の `ToCString` / `ToWString` が変換する (MBCS でも、ここだけで吸収する)。規則は、単体テスト (`TestGreetingScreenModel.cpp`) で確かめ、UI テストは、つながりと主要な操作だけを確かめる。詳細は、規約 `mfc-cpp.md`。\n'
     if not logic:
         out += '- ロジック層がないので、画面モデルは、UI DLL に置いてある。ロジック層を作ったら、ヘッダーを移して、単体テストを足す。\n'
     return out

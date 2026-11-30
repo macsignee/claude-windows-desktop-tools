@@ -51,7 +51,15 @@ for f in ('Observable.h','ScreenModelSupport.h'):
     b=open('$ROOT/skills/cpp-test-first/assets/'+f,encoding='utf-8').read()
     sys.exit(0 if True else 1) if a==b else sys.exit(1)
 ")"
-ok "std: 画面モデルの単体テスト (8 件) と、ValidationError の properties / 通知 (All) を確かめる" "$(yes_if bash -c "t='$D/LogicLayerTest/TestGreetingScreenModel.cpp'; [ \"\$(grep -c '^TEST(' \$t)\" = 8 ] && grep -q 'GreetingProperty::All' \$t && grep -q 'RemoveHandler' \$t")"
+ok "std: 画面モデルの単体テスト (9 件) と、ValidationError の properties / 通知 (変えた欄と、そこから決まる値。Clear は All) を確かめる" "$(yes_if bash -c "t='$D/LogicLayerTest/TestGreetingScreenModel.cpp'; [ \"\$(grep -c '^TEST(' \$t)\" = 9 ] && grep -q 'SetName_Changed_NotifiesTheFieldAndDerivedValues' \$t && grep -q 'Clear_NameSet_NotifiesAllOnce' \$t && grep -q 'GreetingProperty::Greeting' \$t && grep -q 'GreetingProperty::All' \$t && grep -q 'RemoveHandler' \$t")"
+# 手引き (docs/SCREEN-MODEL-HOWTO.md) の形: 画面モデルは、変えた欄と、そこから決まる値を通知する (Update)。Clear は All を 1 回
+ok "std: 画面モデル: SetName は Update で、変えた欄 (Name) と、挨拶・クリアの可否・検査を通知し、Clear は All を 1 回通知する" "$(yes_if bash -c "m='$D/LogicLayer/GreetingScreenModel.h'; grep -q 'void Update(' \$m && grep -q 'GreetingProperty::Greeting' \$m && grep -q 'GreetingProperty::CanClear' \$m && grep -q 'GreetingProperty::IsValid' \$m && grep -q 'GreetingProperty::All' \$m")"
+# 手引きの形: ダイアログは、標準の DDX (CString。DDV は使わない)。入力欄の EN_CHANGE で UpdateData(TRUE) → SaveToModel、出力のコントロールだけを更新
+ok "std: ダイアログ: DDX_Text (CString)。DDV と型付きの DDX_Text は使わない。DoDataExchange は基底を呼ぶ" "$(yes_if bash -c "c='$D/UiLayer/GreetingDialog.cpp'; h='$D/UiLayer/GreetingDialog.h'; grep -q 'DDX_Text(pDX, IDC_GREETING_NAME_EDIT, m_name)' \$c && grep -q 'CString m_name' \$h && ! grep -q 'DDV_' \$c && grep -q 'CDialog::DoDataExchange(pDX)' \$c")"
+ok "std: ダイアログ: 入力欄の EN_CHANGE は OnInputChanged (UpdateData(TRUE) → SaveToModel → RefreshOutputs)。ApplyControls は無い" "$(yes_if bash -c "c='$D/UiLayer/GreetingDialog.cpp'; grep -q 'ON_EN_CHANGE(IDC_GREETING_NAME_EDIT, &GreetingDialog::OnInputChanged)' \$c && grep -q 'UpdateData(TRUE)' \$c && grep -q 'SaveToModel()' \$c && grep -q 'RefreshOutputs()' \$c && ! grep -q 'ApplyControls' \$c")"
+ok "std: ダイアログ: 画面モデルが自分で値を変えたときだけ入力欄を書き戻す (OnModelChanged: LoadFromModel → UpdateData(FALSE))" "$(yes_if bash -c "c='$D/UiLayer/GreetingDialog.cpp'; grep -q 'void GreetingDialog::OnModelChanged()' \$c && grep -q 'LoadFromModel()' \$c && grep -q 'UpdateData(FALSE)' \$c")"
+ok "std: ダイアログ: m_updating の初期値は true (OnInitDialog の終わりで false)。CDialog::OnInitDialog の UpdateData(FALSE) の間の通知を止める" "$(yes_if bash -c "c='$D/UiLayer/GreetingDialog.cpp'; h='$D/UiLayer/GreetingDialog.h'; grep -q 'bool m_updating = true' \$h && grep -q 'm_updating = false' \$c")"
+ok "std: ダイアログ: 出力 (挨拶・誤り) は、違うときだけ書く (ShowText)" "$(yes_if bash -c "grep -q 'void GreetingDialog::ShowText' '$D/UiLayer/GreetingDialog.cpp'")"
 ok "std: UI テストは、画面ホストを起動する (AppName)" "$(yes_if bash -c "grep -q 'AppName => \"UiLayerHost\"' '$D/UiLayerHost.UITests/UiTestBase.cs'")"
 ok "std: .slnx に、UI DLL・ホスト・UI テストが登録された" "$(yes_if bash -c "grep -q 'UiLayer/UiLayer.vcxproj' '$D/UiHostChk.slnx' 2>/dev/null || grep -q 'UiLayer/UiLayer.vcxproj' '$D'/*.slnx; grep -q 'UiLayerHost/UiLayerHost.vcxproj' '$D'/*.slnx && grep -q 'UiLayerHost.UITests' '$D'/*.slnx")"
 ok "std: XML として読める (slnx / vcxproj / filters)" "$(yes_if xml_ok "$D")"
