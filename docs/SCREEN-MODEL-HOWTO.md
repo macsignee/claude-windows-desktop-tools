@@ -2,6 +2,21 @@
 
 この文書は、画面モデル (ScreenModel) を「どう書き、どう使うか」を、WinForms と MFC の実装例で説明する。決定の経緯や細かい規則は、`docs/UI-MODEL-GUIDE.md` (設計の記録) にある。**まず、この文書を読み、規則の根拠を知りたくなったときに、設計の記録を引く**という使い分けを想定している。
 
+## 実機での確認の状況 (2026-11-30 時点)
+
+この文書のコードは、次の範囲で、実機 (確認用のソリューション) で、目視により確かめた。**確かめていない範囲は、コンパイルも、実機の動作も、確認していない**ので、そのつもりで使う。
+
+| 範囲 | 状況 | 備考 |
+|---|---|---|
+| WinForms: 注文入力ダイアログ (3 章。`DataBindings` 版) | 目視 OK | ボタンの並び (OK → キャンセル) も OK |
+| MFC: 注文入力ダイアログ (4.1〜4.6。モーダル) | 目視 OK | 差分は、手引きに反映済み (4.3 の「実機で確かめて分かった注意点」)。静的検査 (`UIG-LAY006`・`UIG-LAY005T`) は、指摘 0 件 |
+| WinForms: 誤りをメッセージボックスで見せる版 (3.3) | 目視 OK | フォーカスと全選択、先頭の誤り 1 件だけが出ること、メッセージボックスを閉じてもダイアログが閉じないことを確認。静的検査 (`ui_guideline_check.py --all`)・`winforms-check` は、指摘 0 件 |
+| MFC: モードレスな倍率ダイアログ (4.8) | 目視 OK | 持ち主のフレーム・ビュー・破棄の順序も確認。`ES_NUMBER` の edit に数字以外を打つと、OS のバルーン (「許可されていない文字」) が出る。**これは、OS に任せる決定** (4.3 の「型付きのメンバーの変換エラーの対処」) |
+| 型違いの入力の UI テスト (4.7)・DPI 125% / 150% での文字切れ | 目視の範囲のみ | UI テストの自動化は、未実施 |
+
+**実機で確かめるときの注意 (落とし穴)**
+- **実行中のアプリ (Visual Studio のデバッグなど) が、DLL をロックしていると、ビルドの結果が反映されず、古い `LogicLayer.dll` で動く。** WinForms の確認で、「単価が選択される」ように見えた現象は、これが原因で、コードの誤りではなかった。動きが、手引きと食い違うときは、まず、アプリを終了して、ビルドし直してから、確かめる。
+
 ## 0. 例にする画面
 
 例は、**注文の内容を入力するダイアログ**にする。入力欄は 3 つある。
@@ -493,6 +508,7 @@ public class OrderScreenModelTests
         var errors = model.Validate();
 
         Assert.AreEqual(1, errors.Count);
+        CollectionAssert.AreEqual(new[] { "QuantityText" }, errors[0].MemberNames.ToArray());   // フォーカスを移す欄 (ControlOf) を決める
         Assert.AreEqual("数量は 1 から 99 の間で入力してください", errors[0].ErrorMessage);
         Assert.IsFalse(model.CanCommit);
     }
@@ -988,7 +1004,10 @@ END
 
 **案 A を採る。** 補助として、次の 2 つを使える。
 
-- **`ES_NUMBER` スタイル** (リソースエディターの「数字のみ」) を、数値の入力欄につける。数字以外を、そもそも打てなくする (貼り付けも)。ただし、決めるのは `Validate()` で、`ES_NUMBER` は、誤りを減らす補助にとどまる (空や範囲外は、防げない)。
+- **`ES_NUMBER` スタイル** (リソースエディターの「数字のみ」) を、数値の入力欄につける (決定)。数字以外を打つ・貼り付けると、**OS の標準のバルーン** (「許可されていない文字」「ここには数字のみ入力できます」) が出て、文字は入らない。**このバルーンは、OS に任せる** (View の選択。文言は、OS の言語に従う。アプリのリソースではないので、アプリでは変えられない)。
+  - 数字以外は edit に入らないので、**画面モデルには届かず、画面モデルの「数字でない」の誤りと、二重にならない。**
+  - ただし、`ES_NUMBER` は補助である。**範囲外・桁あふれ・空・欄の組み合わせは防げない**ので、`Validate()` は、`ES_NUMBER` があっても、必ず検査する。
+  - アプリで文言を管理したい (多言語・用語の統一) 画面だけ、`ES_NUMBER` を付けず、画面モデルの `NotNumber` の誤りを、画面内に出す。
 - **型付きの値が要る処理** (小計の計算など) は、画面モデルが、**検査に通った文字列から**変換して使う (`std::stoi`)。ダイアログのメンバーは、`CString` のままにする。
 
 変換が失敗しない DDX (`DDX_Check`・`DDX_Radio`・`DDX_CBIndex`・`DDX_LBIndex`・`DDX_Slider`・`DDX_Scroll`・`DDX_Control`) は、型付きのメンバーでも使ってよい。
@@ -1175,6 +1194,7 @@ TEST(OrderScreenModelTest, Validate_QuantityOutOfRange_ReturnsOutOfRangeError)
         const ValidationResult errors = model.Validate();
 
         ASSERT_EQ(errors.size(), 1u);
+        EXPECT_EQ(errors[0].properties, std::vector<int>{ static_cast<int>(OrderProperty::QuantityText) });   // フォーカスを移す欄 (ControlOf) を決める
         EXPECT_EQ(errors[0].message, L"数量は 1 から 99 の間で入力してください");
         EXPECT_FALSE(model.CanCommit());
     }
@@ -1271,8 +1291,8 @@ TEST(OrderScreenModelTest, SetUnitPriceText_SameValue_DoesNotNotify)
 
 | 入力 | 期待 |
 |---|---|
-| 数字以外を打つ (`abc`)。`ES_NUMBER` を付けていれば、打てない | **メッセージボックスが出ない** (MFC の DDX が、変換で失敗していない)。誤りの文章が、誤りの欄に出る。OK が無効になる |
-| 数字以外を貼り付ける (クリップボードの `abc`) | 同じ。`ES_NUMBER` を付けていても、貼り付けは、確かめる |
+| 数字以外を打つ (`abc`) | **`ES_NUMBER` を付けていれば、文字は入らず、OS のバルーン (「許可されていない文字」) が出る。これは正しい動作 (OS に任せる決定)。** アプリのメッセージボックスは、出ない (MFC の DDX が、変換で失敗していない)。`ES_NUMBER` を付けていない欄では、誤りの文章が、誤りの欄に出て、OK が無効になる |
+| 数字以外を貼り付ける (クリップボードの `abc`) | 同じ (`ES_NUMBER` があれば、OS のバルーンが出て、入らない)。貼り付けは、打つのとは別に、確かめる |
 | 全角の数字を打つ (IME) | 数字でないとして、誤りになる。メッセージボックスは出ない |
 | 空にする | 誤りは出ず、OK だけが無効になる。メッセージボックスは出ない |
 | 範囲外 (`0`・`100`) | 範囲外の誤りが出る。OK が無効になる |
@@ -1515,14 +1535,14 @@ void ZoomDlg::RefreshOutputs()                          // 出力のコントロ
     CString errorText;
     for (const auto& error : m_model.Validate()) { errorText = ToCString(error.message); break; }
     SetDlgItemText(IDC_ZOOM_ERROR_TEXT, errorText);
-    GetDlgItem(IDC_RESET_BUTTON)->EnableWindow(m_model.CanReset());
+    GetDlgItem(IDC_ZOOM_RESET_BUTTON)->EnableWindow(m_model.CanReset());
 }
 
 BEGIN_MESSAGE_MAP(ZoomDlg, CDialog)
     ON_WM_DESTROY()
     ON_WM_HSCROLL()
     ON_EN_CHANGE(IDC_ZOOM_EDIT, &ZoomDlg::OnZoomEditChanged)
-    ON_BN_CLICKED(IDC_RESET_BUTTON, &ZoomDlg::OnReset)
+    ON_BN_CLICKED(IDC_ZOOM_RESET_BUTTON, &ZoomDlg::OnReset)
 END_MESSAGE_MAP()
 ```
 
