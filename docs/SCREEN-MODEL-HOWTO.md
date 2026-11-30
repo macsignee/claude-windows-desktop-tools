@@ -11,6 +11,7 @@
 | WinForms: 注文入力ダイアログ (3 章。`DataBindings` 版) | 目視 OK | ボタンの並び (OK → キャンセル) も OK |
 | MFC: 注文入力ダイアログ (4.1〜4.6。モーダル) | 目視 OK | 差分は、手引きに反映済み (4.3 の「実機で確かめて分かった注意点」)。静的検査 (`UIG-LAY006`・`UIG-LAY005T`) は、指摘 0 件 |
 | WinForms: 誤りをメッセージボックスで見せる版 (3.3) | 目視 OK | フォーカスと全選択、先頭の誤り 1 件だけが出ること、メッセージボックスを閉じてもダイアログが閉じないことを確認。静的検査 (`ui_guideline_check.py --all`)・`winforms-check` は、指摘 0 件 |
+| MFC: `DoDataExchange` に検査を入れる形 (4.3 の「検査を行う場所は、2 つある」) | 未確認 | `pDX->Fail()` のフォーカスと全選択の挙動を、MFC のソースと実機で確かめる |
 | MFC: モードレスな倍率ダイアログ (4.8) | 目視 OK | 持ち主のフレーム・ビュー・破棄の順序も確認。`ES_NUMBER` の edit に数字以外を打つと、OS のバルーン (「許可されていない文字」) が出る。**これは、OS に任せる決定** (4.3 の「型付きのメンバーの変換エラーの対処」) |
 | 型違いの入力の UI テスト (4.7)・DPI 125% / 150% での文字切れ | 目視の範囲のみ | UI テストの自動化は、未実施 |
 
@@ -988,6 +989,56 @@ END
 | 入力欄を打つ | `EN_CHANGE` → `UpdateData(TRUE)` (DDX。読むだけ) → `SaveToModel` → `RefreshOutputs` |
 | OK を押す | 最後の入力を取り込む → `Commit()` → `true` なら `EndDialog`、`false` なら `ShowFirstError` |
 | 画面モデルが自分で値を変える (`Clear` など) | `OnModelChanged` → `LoadFromModel` → `UpdateData(FALSE)` → `RefreshOutputs` |
+
+#### 検査を行う場所は、2 つある
+
+`Validate()` を呼ぶ場所は、**確定のとき**と**逐次更新のとき**で、分ける。どちらも、規則は `Validate()` の 1 か所である。
+
+| 場面 | 検査を行う場所 | 誤りのとき |
+|---|---|---|
+| **確定のとき** (OK・適用)。`UpdateData(TRUE)` | **`DoDataExchange` の中。** `DDX_Text` で読んだあと、`SaveToModel()` → `Validate()` | `pDX->PrepareEditCtrl(誤りの欄)` → `pDX->Fail()`。`UpdateData(TRUE)` が `FALSE` を返し、OK のときは閉じない |
+| **逐次更新**。`EN_CHANGE`・`EN_UPDATE`、`WM_HSCROLL`、`UDN_DELTAPOS` など、メッセージを受けるハンドラ | **そのハンドラ。** `UpdateData(TRUE)` (読むだけ) → `SaveToModel()` → `Validate()` | 画面内に表示する (赤文字の static など)。`Fail()` は使わない |
+
+**確定のときの形 (`DoDataExchange` に検査を入れる):**
+
+```cpp
+void OrderDlg::DoDataExchange(CDataExchange* pDX)
+{
+    CDialog::DoDataExchange(pDX);
+    DDX_Text(pDX, IDC_PRODUCT_EDIT, m_productName);       // 標準の DDX (CString で受ける)
+    DDX_Text(pDX, IDC_UNITPRICE_EDIT, m_unitPrice);
+    DDX_Text(pDX, IDC_QUANTITY_EDIT, m_quantity);
+    if (pDX->m_bSaveAndValidate)
+        ExchangeModel(pDX);                               // 全部の DDX のあとに、1 回 (欄にまたがる規則があるため)
+}
+
+void OrderDlg::ExchangeModel(CDataExchange* pDX)         // 名前に DDV_ を使わない (「DDV は使わない」と紛らわしいため)
+{
+    SaveToModel();                                        // メンバー → 画面モデル。通知は、m_updating が止める
+    if (!m_validateOnExchange) return;                    // 逐次更新のときは、検査しない (下の注意)
+    const auto errors = m_model.Validate();
+    if (errors.empty()) return;
+    ShowError(errors.front());                            // 見せ方は View が選ぶ (赤文字の static、またはメッセージボックス)
+    pDX->PrepareEditCtrl(ControlOf(errors.front()));      // 誤りの欄を決める (先頭の欄)
+    pDX->Fail();                                          // UpdateData(TRUE) が FALSE を返す
+}
+
+void OrderDlg::OnOK()
+{
+    m_validateOnExchange = true;                          // 確定のときだけ、DoDataExchange で検査する
+    const bool ok = UpdateData(TRUE);                     // 読み取り・画面モデルへの受け渡し・検査を、1 回で行う
+    m_validateOnExchange = false;
+    if (!ok) return;                                      // 誤りがあれば、閉じない (欄へのフォーカスは、PrepareEditCtrl)
+    if (!m_model.Commit()) return;
+    EndDialog(IDOK);                                      // CDialog::OnOK() は呼ばない
+}
+```
+
+**逐次更新のときの形 (いまの例)。** 入力欄のハンドラが、`UpdateData(TRUE)` で読み、`SaveToModel()` し、`RefreshOutputs()` (`Validate()` の結果を画面内に表示) を行う。`m_validateOnExchange` は `false` のままなので、`DoDataExchange` では検査しない。
+
+- **逐次更新で、`DoDataExchange` の検査を行わない理由:** `pDX->Fail()` は、私の記憶では、誤りの欄にフォーカスを移し、**文字を全選択**する (`EM_SETSEL(0, -1)`)。打つたびに誤りで失敗すると、次の 1 文字が、全部を置き換えてしまう。**この挙動は、MFC のソース (`dlgdata.cpp` の `CDataExchange::Fail`) で、確認が要る。**
+- OK も適用もない画面 (4.8 のモードレス) は、逐次更新だけなので、`DoDataExchange` には、検査を入れない。
+- **この形 (`DoDataExchange` に検査を入れる) は、実機で確かめていない。** 4.3 のコードは、`OnOK` で `Commit()` と `ShowFirstError` を使う形で確かめてある。
 
 #### 型付きのメンバーの変換エラーの対処
 
