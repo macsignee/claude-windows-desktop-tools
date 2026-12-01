@@ -71,6 +71,8 @@ mfc-check: error 1 / warning 1 (1 projects: GDiGraphicsSample)
 | DLG007 | warning | `DoDataExchange` が、基底クラスの `DoDataExchange` を呼んでいない | `CDialogEx::DoDataExchange(pDX);` を、先頭で呼ぶ。 |
 | DLG008 | info | 同じダイアログに、同じニーモニック (`&X`) が重複 | 動作に影響しない (キー操作が、混乱する)。 |
 | DLG010 | warning | 同じメンバーを、別の ID に対して、複数の `DDX_Control` に渡している | メンバーを、ID ごとに分ける (コピー&ペーストの誤りに多い)。**2 回目以降は、実行時に何も起きず、警告も出ない** (MFC は、接続済みのメンバーを探さない)。`if` / `else` の分岐ごとに渡す書き方は、指摘しない。 |
+| DLG011 | warning | **画面モデルを使うダイアログ**の `DoDataExchange` に、`DDV_*` (自作の `DDV_` も含む) がある | DDV は、失敗すると、自分でメッセージボックスを出して `UpdateData` を失敗させ、検査が画面モデルの `Validate()` から外れる。検査と誤りの文章は `Validate()` に置き、文字数の上限は `SetLimitText` にする (`rules/mfc-cpp.md` の「DDX / DDV」)。 |
+| DLG012 | warning | **画面モデルを使うダイアログ**の `DDX_Text` が、`CString` ではない型 (`int`・`double` など) のメンバーで受けている | 変換に失敗すると、MFC が固定の文章のメッセージボックスを出す。`CString` で受け、数字かどうか・範囲は `Validate()` が決める。 |
 | DLG009 | info | `AFX_DIALOG_LAYOUT` が、存在しないダイアログのもの | VS が残した不要な定義。消してよい (`.rc` を編集する注意に従う)。 |
 | LAY001 | error | ライブラリ (DLL / lib) で、GUI のクラス (`CWnd` `CDialog` `AfxMessageBox` など) を使っている (**画面を持つ層 (名前に `Ui` / `View` / `Dialog` を含む DLL、または `--ui`) は、対象外**) | UI の処理を、メイン側か、画面を持つ DLL に移す。ロジックは、GUI に依存させない (`CLAUDE.md` の層の規則)。 |
 | LAY002 | warning | ライブラリで、GUI のヘッダー (`afxwin.h` など) を include している (`pch.h` / `framework.h` は info。**MFC の DLL (拡張 DLL・標準 DLL) の層は、すべて info**) | 必要か確認する。MFC の DLL なら、意図した include なので、そのままでよい。 |
@@ -118,6 +120,7 @@ mfc-check: error 1 / warning 1 (1 projects: GDiGraphicsSample)
 - コードで、動的に作るダイアログやコントロールは、UI001〜UI003 と DLG004 の、誤検出になりうる (その ID を、マップの外で使っていれば、除く)。
 - **ダイアログクラスの判定:** 基底が `CDialog` / `CDialogEx` / `CPropertyPage` / `CFormView` / `CDHtmlDialog` (派生の派生も含む)。ダイアログの ID は、`enum { IDD = ... }` か、コンストラクタの基底の初期化 (`CDialogEx(IDD_X)`) から読む。どちらもなければ、そのクラスのダイアログ検査 (DLG001〜DLG004) は、行わない。
 - **DLG010 (同じメンバーの、複数の `DDX_Control`):** `DoDataExchange` の中で、`else` / `case` / `default` をまたぐ 2 つの呼び出しは、分岐ごとの書き方として、除く。
+- **DLG011・DLG012 (画面モデルを使うダイアログ):** クラスの宣言、または `DoDataExchange` のあるファイルに、`ScreenModel` を含む名前がある、ダイアログだけが対象。画面モデルを使わない従来のダイアログは、`DDV_*` や型付きの `DDX_Text` があっても、報告しない。`DDX_Check` / `DDX_Radio` / `DDX_CBIndex` などは、対象外。メンバーの型が、クラスの宣言から分からない (継承したメンバーなど) ときは、DLG012 を報告しない。
 - **`DDX_Control` の型の検査 (DLG003) は、MFC 標準のコントロールクラス** (`CEdit` `CListCtrl` `CComboBox` など) **だけ。** 自作の派生クラスは、判定しない。
 - **DLG004 (ボタンのハンドラ) は、`ON_*_RANGE` があるクラスでは、行わない。** 親ウィンドウがコマンドを受ける設計 (モードレスなど) は、誤検出になりうる。
 - 層の判定は、プロジェクト名 (`Logic` / `Data`) と、`.vcxproj` の種類による。テストプロジェクト (名前が `Test` で終わる) は、対象外。

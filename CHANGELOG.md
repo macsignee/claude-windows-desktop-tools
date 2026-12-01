@@ -2,6 +2,16 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.119.0] 2026-12-01 (`mfc-check` に、`DLG011` (DDV) と `DLG012` (型付きの `DDX_Text`) を追加した)
+
+- **きっかけ:** `rules/mfc-cpp.md` の「DDX / DDV」に、「DDV は使わない」「`DDX_Text` は `CString` で受ける」と決めたが、検査がなかった (「検査の追加は、別の変更」と書いてあった)。
+- **追加:** どちらも warning。**画面モデルを使うダイアログ** (クラスの宣言、または `DoDataExchange` のあるファイルに、`ScreenModel` を含む名前がある) だけが対象。
+  - `DLG011`: `DoDataExchange` に、`DDV_*` (自作の `DDV_` も含む) がある。失敗すると、自分でメッセージボックスを出し、検査が `Validate()` から外れる。
+  - `DLG012`: `DDX_Text` が、`CString` ではない型 (`int`・`double` など) のメンバーで受けている。変換に失敗すると、MFC が固定の文章のメッセージボックスを出す。
+- **報告しないもの:** 画面モデルを使わない従来のダイアログ。`DDX_Check` / `DDX_Radio` / `DDX_CBIndex` / `DDX_Control`。メンバーの型が、クラスの宣言から分からない場合。
+- **確認:** `/new-solution --type mfc-dialog --layers data,logic` の生成物に、新しい警告は出ない。
+- **契約の変更:** なし (指摘が増えるだけ)。`SKILL.md` の表、`rules/mfc-cpp.md` を更新。
+
 ## [2.118.0] 2026-12-01 (WinForms のひな形の `MainForm` を、`DataBindings` の形にした。**生成物の変更・`IMainScreenModel` の契約の変更**)
 
 - **きっかけ:** 手引き 3.3 の形 (コントロールと画面モデルのプロパティを `DataBindings` で 1 行ずつ結ぶ) に、ひな形の `MainForm` が合っていなかった (`PropertyChanged` のたびに `Render()` で全コントロールを書き直し、入力欄の `TextChanged` も自分で受けていた)。また、WPF・MFC のひな形にある誤りの欄と `InvalidName` の UI テストが、WinForms になかった。
