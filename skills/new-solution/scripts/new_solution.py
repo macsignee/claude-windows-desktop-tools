@@ -1695,6 +1695,7 @@ public:
 protected:
     void DoDataExchange(CDataExchange* pDX) override;
     BOOL OnInitDialog() override;
+    void OnOK() override;       // 確定。CDialog::OnOK() は呼ばず、検査 (DoDataExchange の中) に通ったときだけ閉じる
 
     afx_msg void OnDestroy();
     afx_msg HBRUSH OnCtlColor(CDC* dc, CWnd* wnd, UINT ctlColor);
@@ -1710,6 +1711,10 @@ private:
     void LoadFromModel();
     void SaveToModel();
 
+    // DoDataExchange の中で、確定 (OK) のときだけ、Validate() を行う。誤りがあれば、誤りの欄にフォーカスを移し、全選択して、UpdateData(TRUE) を失敗させる。
+    void ExchangeModel(CDataExchange* pDX);
+    int ControlOf(const ValidationError& error) const;   // 誤りの対象の欄 → コントロール ID (欄に紐づかない誤りは 0)
+
     // 出力のコントロール (挨拶、誤りの文章、クリアの有効・無効) だけを、更新する。入力欄は、書かない。
     void RefreshOutputs();
 
@@ -1719,6 +1724,7 @@ private:
     CString m_name;            // DDX の受け渡し用 (DDX_Text。DDV は使わない)
     @@NS@@::SampleScreenModelInterface& m_model;
     int m_handlerId = 0;
+    bool m_validateOnExchange = false;   // 確定 (OnOK) のときだけ true。逐次更新 (EN_CHANGE) では、検査しない (Fail() は、全選択するので、打つたびに失敗すると、次の 1 文字が全部を置き換えてしまう)
     bool m_updating = true;    // 初期値は true。OnInitDialog の終わりで false にする (CDialog::OnInitDialog の UpdateData(FALSE) の間の通知を止める)
 };
 ''',
@@ -1740,6 +1746,10 @@ void SampleDlg::DoDataExchange(CDataExchange* pDX)
     // 標準の DDX。CString のメンバーで受ける (変換で失敗しない)。DDV と、型付きのメンバーの DDX_Text は使わない
     // (失敗すると、MFC がメッセージボックスを出し、画面モデルの検査 (Validate) と誤りの表示から外れるため)。
     DDX_Text(pDX, IDC_NAME_EDIT, m_name);
+    if (pDX->m_bSaveAndValidate)
+    {
+        ExchangeModel(pDX);      // 全部の DDX のあとに、1 回 (欄にまたがる規則があるため)
+    }
 }
 
 BOOL SampleDlg::OnInitDialog()
@@ -1785,10 +1795,52 @@ void SampleDlg::OnInputChanged()
         return;
     }
     m_updating = true;
-    UpdateData(TRUE);            // DDX: コントロール → メンバー (読むだけ)
-    SaveToModel();               // メンバー → 画面モデル (通知は、m_updating が止める)
+    UpdateData(TRUE);            // DDX: コントロール → メンバー → 画面モデル (中の ExchangeModel が SaveToModel を行う。通知は、m_updating が止める。検査はしない)
     RefreshOutputs();            // 出力のコントロールだけを更新する
     m_updating = false;
+}
+
+// 確定。誤りがあれば、閉じない (誤りの欄へのフォーカスと全選択は、ExchangeModel の Fail())。
+void SampleDlg::OnOK()
+{
+    m_validateOnExchange = true;                 // 確定のときだけ、DoDataExchange で検査する
+    m_updating = true;                           // SaveToModel の通知で、OnModelChanged が UpdateData(FALSE) を呼ばない (UpdateData の最中の再入は、ASSERT)
+    const bool ok = UpdateData(TRUE);            // 読み取り・画面モデルへの受け渡し・検査を、1 回で行う
+    m_updating = false;
+    m_validateOnExchange = false;
+    if (!ok)
+    {
+        return;                                  // 誤りの文章は、画面内に、すでに表示されている (RefreshOutputs)
+    }
+    EndDialog(IDOK);                             // CDialog::OnOK() は呼ばない (中で、もう一度 UpdateData(TRUE) が走る)
+}
+
+void SampleDlg::ExchangeModel(CDataExchange* pDX)   // DDV は使わない (検査は、画面モデルの Validate())
+{
+    SaveToModel();                               // メンバー → 画面モデル (通知は、m_updating が止める)
+    if (!m_validateOnExchange)
+    {
+        return;                                  // 逐次更新のときは、検査しない
+    }
+    const auto errors = m_model.Validate();
+    if (errors.empty())
+    {
+        return;
+    }
+    if (const int id = ControlOf(errors.front()); id != 0)
+    {
+        pDX->PrepareEditCtrl(id);                // 誤りの欄を決める (フォーカスと全選択)。0 や -1 は、渡さない (ASSERT)
+    }
+    pDX->Fail();                                 // UpdateData(TRUE) が FALSE を返す (メッセージボックスは出ない)
+}
+
+int SampleDlg::ControlOf(const ValidationError& error) const
+{
+    if (!error.properties.empty() && error.properties.front() == static_cast<int>(@@NS@@::SampleProperty::Name))
+    {
+        return IDC_NAME_EDIT;
+    }
+    return 0;
 }
 
 void SampleDlg::OnClear()

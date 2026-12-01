@@ -2,6 +2,19 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.120.0] 2026-12-01 (MFC のひな形に、`DoDataExchange` で `Validate()` を行う形を入れた。**生成物の変更**)
+
+- **きっかけ:** 手引き 4.3 の「`DoDataExchange` に検査を入れる形」を、MFC のソースと実機で確認した (v2.119.2)。ひな形が、その形を持っていなかった (OK は `CDialog::OnOK` の既定で、誤りがあっても閉じた)。
+- **変えたこと (`new_solution.py` の `SampleDlg`、`add_ui_host.py` の `GreetingDialog`。同じ形):**
+  - `m_validateOnExchange` (初期値 `false`)、`ExchangeModel(pDX)`、`ControlOf(error)` を追加。`DoDataExchange` の最後で、`pDX->m_bSaveAndValidate` のとき、`ExchangeModel` を呼ぶ。`ExchangeModel` は、`SaveToModel()` のあと、確定のときだけ `Validate()` を行い、誤りの欄に `PrepareEditCtrl`、`Fail()` (対象の欄がない誤りは、`PrepareEditCtrl` を呼ばない)。
+  - `OnOK` を追加: 検査を有効にし (`m_validateOnExchange`)、`m_updating` を `true` にして (通知による `UpdateData` の再入を防ぐ)、`UpdateData(TRUE)` を呼ぶ。失敗なら閉じず、成功なら `EndDialog(IDOK)` (`CDialog::OnOK()` は呼ばない)。
+  - `OnInputChanged` から `SaveToModel()` を外した (`UpdateData(TRUE)` の中の `ExchangeModel` が行うので、二重実行になるため)。
+- **利用者から見た変わり方:** 21 文字以上の名前で OK を押しても、閉じない。名前の欄にフォーカスが移り、全選択され、赤い誤りの文章が出る。誤りがなければ、これまでどおり閉じる。入力のたびの更新・クリアは、変わらない。
+- **手引き 4.3:** `OnOK` の例に `m_updating = true` を追加し、再入の注意を書いた (確認用の実機の形には、なかったが、`SaveToModel()` の通知で `OnModelChanged` が `UpdateData(FALSE)` を呼ぶと再入になるため。ふだんは、通知が出ないので、実害は出ない)。`UI-MODEL-GUIDE.md` の「ひな形への反映は、未実装」を、済みに直した。
+- **テスト:** 新規生成の `SampleDlg`・`GreetingDialog` が、上の形であること (6 件)。生成物に `mfc-check`・`ui_guideline_check.py --all` が、警告 0 件。
+- **実機は未確認:** この環境には、コンパイラがない。新しい空のフォルダで `/new-solution --type mfc-dialog --layers data,logic`。
+- **影響:** 新規生成と `/add-ui-host` が作る分だけ。すでに作ったソリューションは、変わらない。
+
 ## [2.119.2] 2026-12-01 (`DoDataExchange` に `Validate()` を入れる形を、MFC のソースと実機で確かめて、手引きに反映した。文書のみ)
 
 - **MFC のソースで確認 (VS 2022 の MSVC 14.44 と、VS 18 の 14.52 の `dlgdata.cpp`・`wincore.cpp`):** `CDataExchange::Fail()` は、`UpdateData(TRUE)` のとき、`PrepareEditCtrl` で決めた欄に `SetFocus` し、`EM_SETSEL(0, -1)` で全選択して、`CUserException` を投げる (`PrepareCtrl` だけだと、全選択はしない)。`CWnd::UpdateData` は、それを黙って受けて `FALSE` を返す (`Fail()` 自身は、メッセージボックスを出さない)。`UpdateData` の最中は、そのダイアログへのコントロール通知が配信されず、再入は ASSERT になる。`PrepareEditCtrl(0)`・`(-1)` は ASSERT、存在しない ID は例外。
