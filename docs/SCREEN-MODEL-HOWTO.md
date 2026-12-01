@@ -1052,7 +1052,9 @@ void OrderDlg::ExchangeModel(CDataExchange* pDX)         // 名前に DDV_ を�
 void OrderDlg::OnOK()
 {
     m_validateOnExchange = true;                          // 確定のときだけ、DoDataExchange で検査する
+    m_updating = true;                                    // SaveToModel の通知で、OnModelChanged が UpdateData(FALSE) を呼ばない (再入は ASSERT)
     const bool ok = UpdateData(TRUE);                     // 読み取り・画面モデルへの受け渡し・検査を、1 回で行う
+    m_updating = false;
     m_validateOnExchange = false;
     if (!ok) return;                                      // 誤りがあれば、閉じない (欄へのフォーカスは、PrepareEditCtrl)
     if (!m_model.Commit()) return;
@@ -1064,10 +1066,11 @@ void OrderDlg::OnOK()
 
 - **逐次更新で、`DoDataExchange` の検査を行わない理由:** `pDX->Fail()` は、`PrepareEditCtrl` で決めた欄にフォーカスを移し、**文字を全選択**する (`SetFocus` と `EM_SETSEL(0, -1)`。`PrepareCtrl` だけだと、フォーカスだけで、全選択はしない)。打つたびに誤りで失敗すると、次の 1 文字が、全部を置き換えてしまう。**この挙動は、MFC のソース (VS 2022・VS 18 の `dlgdata.cpp` の `CDataExchange::Fail`) で確認した。** そのあと `CUserException` を投げ、`CWnd::UpdateData` が、黙って受けて `FALSE` を返す (`Fail()` 自身は、メッセージボックスを出さない)。
 - OK も適用もない画面 (4.8 のモードレス) は、逐次更新だけなので、`DoDataExchange` には、検査を入れない。
-- **この形 (`DoDataExchange` に検査を入れる) は、実機で確かめた** (2026-12-01。ScreenModelMfc3 の注文ダイアログ。上のコードのとおりに変えて、UI テスト 11 件・単体テスト 22 件が通った)。範囲外 (数量 100) と 21 文字 (商品名) で OK を押すと、ダイアログは閉じず、誤りの欄にフォーカスが移り、全選択される。メッセージボックスは出ない。誤りを直して OK を押すと、閉じる。未入力の欄があるとき (誤りではない) は、`CanCommit()` が `false` なので、`Fail()` は呼ばれず、フォーカスも動かず、閉じない。
+- **この形 (`DoDataExchange` に検査を入れる) は、実機で確かめた** (2026-12-01。**ひな形 (`/new-solution` の `SampleDlg`、`/add-ui-host` の `GreetingDialog`) も、この形 (v2.120.0。ひな形の実機確認は、これから)**。ScreenModelMfc3 の注文ダイアログ。上のコードのとおりに変えて、UI テスト 11 件・単体テスト 22 件が通った)。範囲外 (数量 100) と 21 文字 (商品名) で OK を押すと、ダイアログは閉じず、誤りの欄にフォーカスが移り、全選択される。メッセージボックスは出ない。誤りを直して OK を押すと、閉じる。未入力の欄があるとき (誤りではない) は、`CanCommit()` が `false` なので、`Fail()` は呼ばれず、フォーカスも動かず、閉じない。
 - **この形で、気をつけること (MFC のソースで確認した 3 点と、実機で見つかった 1 点):**
   - **`UpdateData` の最中は、このダイアログへのコントロール通知 (`EN_CHANGE` など) は、配信されない** (`m_hLockoutNotifyWindow`)。`DoDataExchange` の中から、`UpdateData` を呼ぶ (再入する) と、デバッグ版で ASSERT になる。`ExchangeModel` が呼ぶ `SaveToModel()` や、通知で動く `OnModelChanged` は、`UpdateData` を呼ばない。
   - **`PrepareEditCtrl(0)` と `PrepareEditCtrl(-1)` は、ASSERT になり、存在しない ID は、例外になる** (「内部エラー」のメッセージボックスが出る)。誤りの対象の欄がない (`properties` が空) 画面全体の誤りでは、`ControlOf` が 0 を返す形にせず、`PrepareEditCtrl` を呼ばずに `Fail()` だけを呼ぶ (その場合、フォーカスは、最後に `DDX` が通った欄に移る)。
+  - **`OnOK` でも、`m_updating` を `true` にして `UpdateData(TRUE)` を呼ぶ。** `ExchangeModel` の `SaveToModel()` が、値を変えて通知を出すと、`OnModelChanged` が `UpdateData(FALSE)` を呼び、**再入になる** (ASSERT)。ふだんは、逐次更新で、画面モデルの値が、すでに入力欄と同じなので、通知は出ないが、`m_updating` で、確実に止める (ひな形は、この形)。
   - **逐次更新のハンドラ (`OnInputChanged`) が `UpdateData(TRUE)` を呼ぶと、`DoDataExchange` が走り、`ExchangeModel` の `SaveToModel()` も走る。** ハンドラ側で、続けて `SaveToModel()` を呼ぶと、打つたびに、2 回実行される (実害はないが、無駄)。この形では、ハンドラは、`UpdateData(TRUE)` の後、`SaveToModel()` を呼ばず、`RefreshOutputs()` だけを呼ぶ。
   - VS の出力ウィンドウの ASSERT・TRACE (`CDataExchange::Fail` の警告など) は、確認用セッションから見えず、**未確認**。デバッグ版を VS で実行して、出力ウィンドウを目で見ること。
 
