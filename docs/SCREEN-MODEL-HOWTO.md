@@ -15,7 +15,8 @@
 | MFC: `DoDataExchange` に検査を入れる形 (4.3 の「検査を行う場所は、2 つある」) | 実機・UI テストで確認 (2026-12-01) | 範囲外・21 文字で OK を押すと、閉じず、誤りの欄にフォーカスが移り、全選択された。メッセージボックスなし。誤りを直して OK で閉じる。**VS の出力ウィンドウの ASSERT・TRACE は、未確認** (確認用セッションから見えない)。`pDX->Fail()` の挙動は、MFC のソース (VS 2022・VS 18 の `dlgdata.cpp`) でも確認済み |
 | MFC: `/new-solution --type mfc-dialog` のひな形 `SampleDlg` (`DoDataExchange` に検査を入れる形。v2.120.0) | 実機・UI テスト・目視で確認 (2026-12-01、MfcV3。v2.121.0 の「誤りがある間は OK を無効にする」も、実機で確認 (2026-12-01、MfcV4): 起動直後 (名前が空) は OK 有効、21 文字で無効、直すと有効に戻る。21 文字で名前の欄にフォーカスがある状態の Enter キー (`WM_KEYDOWN` の `VK_RETURN` を送る) では、閉じない。「太郎」・空のままの OK は閉じる。目視 OK、VS の出力ウィンドウに ASSERT・警告なし) | ビルド警告 0、単体テスト 11 件・UI テスト 5 件が通り、`mfc-check`・`ui_guideline_check.py --all` が 0 件。21 文字の名前で OK を押すと、閉じず、名前の欄にフォーカスと全選択、赤い誤りの文章 (一時の UI テスト 3 件で確認。確認後に削除)。「太郎」に直す・空のままの OK は、閉じる。目視でも OK、VS の出力ウィンドウに ASSERT・警告なし |
 | MFC: モードレスな倍率ダイアログ (4.8) | 目視 OK | 持ち主のフレーム・ビュー・破棄の順序も確認。`ES_NUMBER` の edit に数字以外を打つと、OS のバルーン (「許可されていない文字」) が出る。**これは、OS に任せる決定** (4.3 の「型付きのメンバーの変換エラーの対処」) |
-| 型違いの入力の UI テスト (4.7)・DPI 125% / 150% での文字切れ | 目視の範囲のみ | UI テストの自動化は、未実施 |
+| 型違いの入力の UI テスト (4.7。自動化) | 実機で確認 (2026-12-01、ScreenModelMfc3 の注文ダイアログ) | 表の行のうち、全角数字・空・範囲外 (数量・単価)・桁あふれ・誤りを直す・スピンボタン・`ES_NUMBER` に `abc` の 7 項目 (テスト 8 本) を自動化。既存 15 本と合わせて 23 本が通った。クリップボードの貼り付け・IME の実際のキー操作・打つ途中のカーソルの位置は、**目視** |
+| DPI 125% / 150% での文字切れ | 目視の範囲のみ | UI テストの自動化は、未実施 |
 
 **実機で確かめるときの注意 (落とし穴)**
 - **実行中のアプリ (Visual Studio のデバッグなど) が、DLL をロックしていると、ビルドの結果が反映されず、古い `LogicLayer.dll` で動く。** WinForms の確認で、「単価が選択される」ように見えた現象は、これが原因で、コードの誤りではなかった。動きが、手引きと食い違うときは、まず、アプリを終了して、ビルドし直してから、確かめる。
@@ -1423,9 +1424,95 @@ TEST(OrderScreenModelTest, SetUnitPriceText_SameValue_DoesNotNotify)
 | 打っている途中 | カーソルの位置が、跳ばない (同じ文字を、書き戻していない) |
 | スピンボタンを押す | 値が変わり、誤りの表示が正しく更新される。edit とスピンが、互いに書き換え続けない |
 
-- **メッセージボックスが出ないことの確かめ方:** 入力のあとに、アプリのトップレベルのウィンドウ (ダイアログのクラス `#32770`) が、増えていないことを確かめる。
+- **メッセージボックスが出ないことの確かめ方:** 入力のあとに、アプリのトップレベルのウィンドウ (ダイアログのクラス `#32770`) が、増えていないことを確かめる (下の `CountOtherTopLevelDialogs`)。
 - **型付きの `DDX_Text` に戻したときの退行を防ぐ:** 静的には、`mfc-check` の検査 (型付きの `DDX_Text` の `DLG012` と `DDV_*` の `DLG011`。v2.119.0) で防ぐ。
 - **フォーカスと全選択を UI テストで確かめるときの注意 (実機で分かった。2026-12-01):** 別のデスクトップで実行する MFC の標準コントロールは、UIA の `Automation.FocusedElement()` の `AutomationId`・`Equals`・`NativeWindowHandle` の比較が、使えなかった。**`GetWindowThreadProcessId(メインウィンドウの hwnd)` で、アプリのスレッド ID を取り、`GetGUIThreadInfo(スレッド ID, ref info)` の `hwndFocus` を、入力欄の `NativeWindowHandle` と比べる** と、確かめられた。全選択は、`TextPattern.GetSelection()` の文字が、入力欄の全文と一致するかで確かめる。
+#### 自動化した UI テスト (実機で確認済み。2026-12-01)
+
+注文ダイアログ (ScreenModelMfc3) の、上の表の行を、FlaUI の UI テストにした (`UiDialogs` の道具だけで書ける。テスト 8 本が通った)。補助メソッド 2 つと、代表のテストを示す。
+
+```csharp
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int count);
+[DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+private const uint WM_CHAR = 0x0102;
+
+// 誤りの文章は、UIA の Name ではなく、実際のウィンドウの文字列で読む (下の注意 1)
+private string ErrorMessage(Window dialog)
+{
+    var sb = new System.Text.StringBuilder(512);
+    GetWindowText(UiDialogs.Hwnd(Find(dialog, ErrorText)), sb, sb.Capacity);
+    return sb.ToString();
+}
+
+// アプリのトップレベルのダイアログ (#32770。メイン・この注文ダイアログ以外) の数。増えていれば、メッセージボックスが出た
+private int CountOtherTopLevelDialogs(Window orderDialog)
+{
+    var mainHwnd = UiDialogs.Hwnd(MainWindow);
+    var orderHwnd = UiDialogs.Hwnd(orderDialog);
+    return Automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("#32770"))
+        .Count(w =>
+        {
+            try { return w.Properties.ProcessId.ValueOrDefault == App.ProcessId
+                      && UiDialogs.Hwnd(w) != mainHwnd && UiDialogs.Hwnd(w) != orderHwnd; }
+            catch (Exception) { return false; }
+        });
+}
+
+[TestMethod]   // 全角数字: 数字でないので誤り。OK は無効。メッセージボックスは出ない
+public void UnitPrice_FullWidthDigits_ShowsNotNumberError_NoMessageBox()
+{
+    var dialog = OpenModal(Find(OrderButton));
+    var before = CountOtherTopLevelDialogs(dialog);
+
+    UiDialogs.SetText(Find(dialog, UnitPriceEdit), "１２");   // WM_SETTEXT は ES_NUMBER を通らないので、全角を入れられる
+
+    Assert.IsTrue(WaitFor(() => ErrorMessage(dialog).Contains("半角の数字で入力してください")));
+    Assert.IsFalse(Find(dialog, OkButton).IsEnabled);
+    Assert.AreEqual(before, CountOtherTopLevelDialogs(dialog), "メッセージボックスが出た");
+    UiDialogs.PressDialogButton(MainWindow, dialog, 2);        // キャンセルで閉じる
+}
+
+[TestMethod]   // 誤りを直す: 誤りが消えて、OK が有効に戻る
+public void Quantity_FixedAfterError_ClearsError_EnablesOk()
+{
+    var dialog = OpenModal(Find(OrderButton));
+    UiDialogs.SetText(Find(dialog, ProductEdit), "ペン");
+    UiDialogs.SetText(Find(dialog, UnitPriceEdit), "100");
+    UiDialogs.SetText(Find(dialog, QuantityEdit), "１２");     // 誤り
+    Assert.IsTrue(WaitFor(() => ErrorMessage(dialog).Contains("半角の数字で入力してください")));
+
+    UiDialogs.SetText(Find(dialog, QuantityEdit), "5");        // 直す
+
+    Assert.IsTrue(WaitFor(() => ErrorMessage(dialog) == ""));
+    Assert.IsTrue(WaitFor(() => Find(dialog, OkButton).IsEnabled));
+    UiDialogs.PressDialogButton(MainWindow, dialog, 2);
+}
+
+[TestMethod]   // ES_NUMBER: 数字でない文字を打っても、入らない。メッセージボックスは増えない
+public void Quantity_NonDigitChar_IsRejectedByEsNumber_NoMessageBox()
+{
+    var dialog = OpenModal(Find(OrderButton));
+    var before = CountOtherTopLevelDialogs(dialog);
+    var quantity = Find(dialog, QuantityEdit);
+    UiDialogs.SetText(quantity, "5");
+
+    PostMessage(UiDialogs.Hwnd(quantity), WM_CHAR, (IntPtr)'a', IntPtr.Zero);   // 打鍵の代わり
+    Thread.Sleep(300);
+
+    Assert.AreEqual(5, UiDialogs.NumericValue(Find(dialog, QuantityEdit)));
+    Assert.AreEqual(before, CountOtherTopLevelDialogs(dialog));    // OS のバルーンは、ウィンドウとして増えない
+    UiDialogs.PressDialogButton(MainWindow, dialog, 2);
+}
+```
+
+同じ形で、**空にする** (数量を空にしても、誤りは出ず、OK が無効)、**範囲外** (数量 `0`・`100`、単価 `0`・`10000`。「数量は 1 から 99 の間で入力してください」)、**桁あふれ** (`99999999999`。アプリは落ちず、範囲外の誤り)、**スピンボタン** (`UiDialogs.SetNumeric(edit, 値, spin)`。増減したあと、500 ms 待って、値が変わり続けないこと) を書いた。実際の誤りの文面は、「単価は、半角の数字で入力してください」「数量は 1 から 99 の間で入力してください」「単価は 1 から 9999 の間で入力してください」。
+
+**書くときの注意 (実機で分かった):**
+1. **誤りの文章の `Name` は、使わない。** 空の `LTEXT` は、UIA (MSAA のプロキシ) が、直前の兄弟 (小計) の文字を `Name` として借りる。誤りが消えたことを `Name` で確かめると、「誤りの文章が消えない」と誤って失敗する (実際に起きた)。**`GetWindowText` で、実際のウィンドウの文字列を読む。**
+2. **MFC のスピンボタンは、`RangeValue` パターンを持たない。** `spin.Patterns.RangeValue.Pattern.SetValue(...)` は、`PatternNotSupportedException` になる。`UiDialogs.SetNumeric(edit, 値, spin)` を使う。
+3. **`UiDialogs.SetText` は、`WM_SETTEXT` で入れるので、`ES_NUMBER` を通らない。** 全角数字のような、打てない値を、入れられる (誤りの検査を確かめるのに、都合がよい)。`ES_NUMBER` が弾くことは、`WM_CHAR` を送って確かめる (3 本目)。
+4. **自動化していないもの (目視):** クリップボードからの貼り付け、IME での実際の全角入力のキー操作、打っている途中のカーソルの位置 (同じ文字を書き戻していないこと)。
+
 - WinForms の `TextBox` も、同じ表で確かめる (`DataBindings` が、`string` のプロパティに結んでいるので、型変換の失敗は、そもそも起きない)。
 
 ### 4.8 モードレスなダイアログ (即時反映)
