@@ -2,6 +2,12 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.117.3] 2026-12-01 (スピンボタンの名前付けを、実機で確かめて、手引きに書いた。文書のみ)
+
+- **実機の結果 (ScreenModelMfc3、FlaUI):** スピンボタンに `SetWindowText(_T("数量の増減"))` を `OnInitDialog` で呼ぶと、UIA の `Name` と `LegacyIAccessible.Name` が「数量の増減」になった。見た目・動きに変化なし。`IAccPropServices` は試していない (要らない)。
+- **誤りの文章 (空の `LTEXT`) の `Name`:** 誤りのないとき、直前の小計と同じ文字になる (MSAA レベルの挙動。LegacyIAccessible も同じ)。`.rc` の初期文字列を半角スペースにしても、`OnInitDialog` の `RefreshOutputs` が空文字で上書きするため、直らない。コード側の対処は、試していない。操作部品ではないので、不適合にはせず、所見にする。
+- `SCREEN-MODEL-HOWTO.md` 4.3: `OnInitDialog` に `SetWindowText` の 1 行を足し、注意の記述を、確認済みに直した。`ui-design-review/SKILL.md`: スピンボタンの対処と、空の `LTEXT` の `Name` の借用を追記。
+
 ## [2.117.2] 2026-12-01 (MFC のアクセシブル名の判定を、実機の確認で、手引きと `ui-design-review` に書いた。文書のみ)
 
 - **きっかけ:** ScreenModelMfc3 の付録 F の判定で、UI-ACC-001/002 が「不適合」になった。実機の UI テスト (FlaUI の `Name`) で確かめた。入力欄 3 つ (商品名・単価・数量) は、`.rc` で直前の `LTEXT` の文字が `Name` になり、適合。**不適合は、数量のスピンボタン (`Name` が空) だけ。** 入力欄の「不適合」は、WPF の規則を当てた判定の誤り。
