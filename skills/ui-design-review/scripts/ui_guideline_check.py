@@ -606,16 +606,20 @@ def check_mfc_project(vcx, root):
             fp = os.path.join(d, fn)
             if os.path.isfile(fp) and DPI_EVIDENCE.search(read_text(fp)):
                 dpi = True
-    if not versions:
+    # 実行ファイル (テスト用の exe を除く) だけが、マニフェストと DPI の宣言を持つ。
+    # 拡張 DLL・標準 DLL の層と、GoogleTest の exe は、対象外 (誤検知になる)
+    gui_exe = (re.search(r"<ConfigurationType>\s*Application\s*</ConfigurationType>", vtext) is not None
+               and not re.search(r"Tests?\.vcxproj$", vcx, re.I))
+    if not versions and gui_exe:
         add("UIG-CTL100", rel, 1, "Common Controls (Microsoft.Windows.Common-Controls) のマニフェストの記述が、ソース・リソース・プロジェクトのどこにもない",
             "pch.h などに、`#pragma comment(linker, \"/manifestdependency:...\")` を書く。実行ファイルは、リソース ID 1 (UI-CTL-100)")
-    else:
+    elif versions:
         distinct = sorted({v for v, _, _ in versions})
         if distinct[0] < (6,) or len(distinct) > 1:
             _, f, ln = versions[0]
             add("UIG-CTL100V", f, ln, "Common Controls の指定が、6.0 未満、または、異なる版が混在している (%s)" % ", ".join(".".join(map(str, v)) for v in distinct),
                 "6.0.0.0 に、そろえる。内容が衝突すると、マニフェストが壊れて、起動しない (UI-CTL-100)")
-    if not dpi:
+    if not dpi and gui_exe:
         add("UIG-DPI002", rel, 1, "DPI 認識モードの宣言 (dpiAware など) が、プロジェクトの中に見つからない",
             "アプリケーションマニフェストなどで、DPI 認識モードを明示する (UI-DPI-002)")
     if has_dialog and re.search(r"<ConfigurationType>DynamicLibrary</ConfigurationType>", vtext):

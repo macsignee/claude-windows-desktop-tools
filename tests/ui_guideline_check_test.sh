@@ -255,6 +255,21 @@ expect m7 UIG-LAY007 "MFC: two DEFPUSHBUTTONs in a dialog (info)"
 MFC_CT=DynamicLibrary mfc m8 <<<"$RC_OK"
 expect m8 UIG-CTL101 "MFC: a DLL with a dialog (info: check the manifest resource ID 2 by hand)"
 out="$(chk "$T/m8")"; ok "UIG-CTL101 stays info (the only exception to the severity policy: a reminder, not a detected violation)" "$([ "$(has "$out" ' UIG-CTL101 ')" = 0 ] && echo 1 || echo 0)"
+# 層 (拡張 DLL) と、GoogleTest の exe は、マニフェストと DPI の宣言を持たない。誤検知にしない
+mkdir -p "$T/m8b/Main" "$T/m8b/Logic" "$T/m8b/LogicTest"
+mfc m8b/Main <<<"$RC_OK"
+mv "$T/m8b/Main/App.vcxproj" "$T/m8b/Main/Main.vcxproj"
+for n in Logic LogicTest; do
+    mkdir -p "$T/m8b/$n"
+    ct=DynamicLibrary; [ "$n" = LogicTest ] && ct=Application
+    printf '<Project>\n  <PropertyGroup>\n    <ConfigurationType>%s</ConfigurationType>\n    <CharacterSet>Unicode</CharacterSet>\n    <UseOfMfc>Dynamic</UseOfMfc>\n  </PropertyGroup>\n</Project>\n' "$ct" > "$T/m8b/$n/$n.vcxproj"
+done
+# 主 exe にだけ、マニフェストと DPI がある (Main/ の pch.h と app.manifest)。層には、ない
+absent m8b UIG-CTL100 "MFC layers: ext-DLL layer and test exe have no manifest: no UIG-CTL100"
+absent m8b UIG-DPI002 "MFC layers: ext-DLL layer and test exe have no DPI declaration: no UIG-DPI002"
+MFC_PCH= MFC_NODPI=1 mfc m8d <<<"$RC_OK"
+expect m8d UIG-CTL100 "MFC: a real GUI exe without the manifest still warns"
+expect m8d UIG-DPI002 "MFC: a real GUI exe without DPI still warns"
 # 2 つのダイアログで、同じアクセスキーを使っても、重複ではない
 mfc m9 <<'X'
 IDD_A DIALOGEX 0, 0, 240, 100
