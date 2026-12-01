@@ -59,7 +59,7 @@ mut m2 WfApp "$DES" 's = s.replace("NameTextBox.Name = \"NameTextBox\";", "NameT
 expect m2 WFD002 1 "duplicate Name"
 mut m3 WfApp "$DES" 's = s.replace("ClearButton.Name = \"ClearButton\";", "ClearButton.Name = \"clearBtn\";")'
 expect m3 WFD003 0 "Name differs from the variable name"
-mut m4 WfApp "$DES" 's = s.replace("MainTable.Controls.Add(ClearButton, 0, 2);", "")'
+mut m4 WfApp "$DES" 's = s.replace("MainTable.Controls.Add(ClearButton, 0, 3);", "")'
 expect m4 WFD004 0 "control never added to Controls"
 mut m5 WfApp "$DES" 's = s.replace("ClearButton.Name = \"ClearButton\";", "")'
 expect m5 WFD005 0 "UI tests exist and the button has no Name"

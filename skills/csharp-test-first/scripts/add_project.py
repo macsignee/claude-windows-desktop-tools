@@ -831,6 +831,9 @@ public interface IMainScreenModel : INotifyPropertyChanged
     /// <summary>入力が正しいか (Validate() の結果が空)。</summary>
     bool IsValid {{ get; }}
 
+    /// <summary>誤りの文章。Validate() の誤りを、改行でつないだもの。誤りがなければ、空。画面は、これを表示するだけ (見せ方は、View が選ぶ)。</summary>
+    string ErrorText {{ get; }}
+
     /// <summary>入力を検査する。誤りがなければ、空の一覧。MemberNames は、欄 (プロパティ) の名前。</summary>
     IReadOnlyList<ValidationResult> Validate();
 
@@ -870,6 +873,7 @@ public sealed class MainScreenModel : IMainScreenModel
             OnPropertyChanged(nameof(Greeting));
             OnPropertyChanged(nameof(CanClear));
             OnPropertyChanged(nameof(IsValid));
+            OnPropertyChanged(nameof(ErrorText));
         }}
     }}
 
@@ -878,6 +882,8 @@ public sealed class MainScreenModel : IMainScreenModel
     public bool CanClear => _name.Length > 0;
 
     public bool IsValid => Validate().Count == 0;
+
+    public string ErrorText => string.Join(Environment.NewLine, Validate().Select(e => e.ErrorMessage));
 
     public IReadOnlyList<ValidationResult> Validate()
     {{
@@ -967,7 +973,7 @@ public class MainScreenModelTests
     }}
 
     [TestMethod]
-    public void Name_Set_RaisesPropertyChangedForNameGreetingAndCanClear()
+    public void Name_Set_RaisesPropertyChangedForNameGreetingCanClearAndErrorText()
     {{
         var model = new MainScreenModel();
         var names = new List<string?>();
@@ -975,7 +981,23 @@ public class MainScreenModelTests
 
         model.Name = "太郎";
 
-        CollectionAssert.IsSubsetOf(new[] {{ "Name", "Greeting", "CanClear" }}, names);
+        CollectionAssert.IsSubsetOf(new[] {{ "Name", "Greeting", "CanClear", "ErrorText" }}, names);
+    }}
+
+    [TestMethod]
+    public void ErrorText_NameTooLong_ReturnsTheMessage()
+    {{
+        var model = new MainScreenModel {{ Name = new string('あ', 21) }};
+
+        Assert.AreEqual("名前は 20 文字以内で入力してください", model.ErrorText);
+    }}
+
+    [TestMethod]
+    public void ErrorText_NameWithinLimit_IsEmpty()
+    {{
+        var model = new MainScreenModel {{ Name = "太郎" }};
+
+        Assert.AreEqual("", model.ErrorText);
     }}
 
     [TestMethod]
@@ -1157,7 +1179,7 @@ def main_form_cs(ns, model_ns):
 
 namespace {ns}.Forms;
 
-/// <summary>メイン画面。View 固有の処理だけを書く (状態と規則は、画面モデルに置く)。
+/// <summary>メイン画面。View 固有の処理だけを書く (状態と規則は、画面モデルに置く)。コントロールと画面モデルは、DataBindings で結ぶ。
 /// デザイナーが開けるよう、コンストラクターは引数なしにし、画面モデルは Bind で結ぶ (組み立てる場所 Program.cs が呼ぶ)。</summary>
 public partial class MainForm : Form
 {{
@@ -1171,32 +1193,14 @@ public partial class MainForm : Form
     public void Bind(IMainScreenModel model)
     {{
         _model = model;
-        _model.PropertyChanged += (_, _) => Render();
-        Render();
-    }}
 
-    private void Render()
-    {{
-        if (_model is null)
-        {{
-            return;
-        }}
-
-        if (NameTextBox.Text != _model.Name)
-        {{
-            NameTextBox.Text = _model.Name;
-        }}
-
-        GreetingLabel.Text = _model.Greeting;
-        ClearButton.Enabled = _model.CanClear;
-    }}
-
-    private void NameTextBox_TextChanged(object? sender, EventArgs e)
-    {{
-        if (_model is not null)
-        {{
-            _model.Name = NameTextBox.Text;
-        }}
+        // コントロールのプロパティと、画面モデルのプロパティを、1 行ずつ結ぶ。結んだあとの更新は、WinForms が行う
+        // (通知された名前のコントロールだけを更新し、同じ値は書き戻さない)。通知の振り分けは、書かない。
+        NameTextBox.DataBindings.Add(nameof(TextBox.Text), model, nameof(IMainScreenModel.Name),
+                                     false, DataSourceUpdateMode.OnPropertyChanged);   // 打つたびに、画面モデルへ渡す
+        GreetingLabel.DataBindings.Add(nameof(Label.Text), model, nameof(IMainScreenModel.Greeting), false, DataSourceUpdateMode.Never);
+        NameErrorLabel.DataBindings.Add(nameof(Label.Text), model, nameof(IMainScreenModel.ErrorText), false, DataSourceUpdateMode.Never);
+        ClearButton.DataBindings.Add(nameof(Button.Enabled), model, nameof(IMainScreenModel.CanClear), false, DataSourceUpdateMode.Never);
     }}
 
     private void ClearButton_Click(object? sender, EventArgs e)
@@ -1240,6 +1244,7 @@ partial class MainForm
     {{
         MainTable = new TableLayoutPanel();
         NameTextBox = new TextBox();
+        NameErrorLabel = new Label();
         GreetingLabel = new Label();
         ClearButton = new Button();
         MainTable.SuspendLayout();
@@ -1250,12 +1255,14 @@ partial class MainForm
         MainTable.ColumnCount = 1;
         MainTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         MainTable.Controls.Add(NameTextBox, 0, 0);
-        MainTable.Controls.Add(GreetingLabel, 0, 1);
-        MainTable.Controls.Add(ClearButton, 0, 2);
+        MainTable.Controls.Add(NameErrorLabel, 0, 1);
+        MainTable.Controls.Add(GreetingLabel, 0, 2);
+        MainTable.Controls.Add(ClearButton, 0, 3);
         MainTable.Dock = DockStyle.Fill;
         MainTable.Name = "MainTable";
         MainTable.Padding = new Padding(12);
-        MainTable.RowCount = 3;
+        MainTable.RowCount = 4;
+        MainTable.RowStyles.Add(new RowStyle());
         MainTable.RowStyles.Add(new RowStyle());
         MainTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         MainTable.RowStyles.Add(new RowStyle());
@@ -1266,13 +1273,20 @@ partial class MainForm
         NameTextBox.Dock = DockStyle.Fill;
         NameTextBox.Name = "NameTextBox";
         NameTextBox.TabIndex = 0;
-        NameTextBox.TextChanged += NameTextBox_TextChanged;
+        //
+        // NameErrorLabel
+        //
+        NameErrorLabel.AutoSize = true;
+        NameErrorLabel.Dock = DockStyle.Fill;
+        NameErrorLabel.ForeColor = Color.Firebrick;
+        NameErrorLabel.Name = "NameErrorLabel";
+        NameErrorLabel.TabIndex = 1;
         //
         // GreetingLabel
         //
         GreetingLabel.Dock = DockStyle.Fill;
         GreetingLabel.Name = "GreetingLabel";
-        GreetingLabel.TabIndex = 1;
+        GreetingLabel.TabIndex = 2;
         GreetingLabel.TextAlign = ContentAlignment.MiddleLeft;
         //
         // ClearButton
@@ -1280,7 +1294,7 @@ partial class MainForm
         ClearButton.Anchor = AnchorStyles.Right;
         ClearButton.AutoSize = true;
         ClearButton.Name = "ClearButton";
-        ClearButton.TabIndex = 2;
+        ClearButton.TabIndex = 3;
         ClearButton.Text = "クリア";
         ClearButton.UseVisualStyleBackColor = true;
         ClearButton.Click += ClearButton_Click;
@@ -1304,6 +1318,7 @@ partial class MainForm
 
     private TableLayoutPanel MainTable;
     private TextBox NameTextBox;
+    private Label NameErrorLabel;
     private Label GreetingLabel;
     private Button ClearButton;
 }}
