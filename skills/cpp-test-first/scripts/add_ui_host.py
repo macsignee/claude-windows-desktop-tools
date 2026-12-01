@@ -667,8 +667,11 @@ void GreetingDialog::RefreshOutputs()
     }
     ShowText(IDC_GREETING_ERROR_TEXT, error);
 
-    // 有効・無効は、最後に、まとめて適用する (CanXxx は、複数の値に依存するので、更新漏れを防ぐ)。
+    // 有効・無効は、最後に、まとめて適用する (CanXxx・IsValid は、複数の値に依存するので、更新漏れを防ぐ)。
     GetDlgItem(IDC_GREETING_CLEAR_BUTTON)->EnableWindow(m_model.CanClear());
+    // OK は、誤りがないときだけ有効にする (誤りの理由は、上の赤文字の欄に、常に見えている。押しても反応しないボタンは、無効にする)。
+    // 空の名前は、誤りではないので、有効のまま。OnOK の検査は、Enter キーなどの経路の安全網。
+    GetDlgItem(IDOK)->EnableWindow(m_model.IsValid());
 }
 
 // 違うときだけ書く (同じ文字を書き戻すと、再描画と通知が、無駄に起きる)。

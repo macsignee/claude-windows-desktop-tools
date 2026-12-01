@@ -13,6 +13,7 @@
 | MFC: 注文入力ダイアログ (4.1〜4.6。モーダル) | 目視 OK | 差分は、手引きに反映済み (4.3 の「実機で確かめて分かった注意点」)。静的検査 (`UIG-LAY006`・`UIG-LAY005T`) は、指摘 0 件 |
 | WinForms: 誤りをメッセージボックスで見せる版 (3.3) | 目視 OK | フォーカスと全選択、先頭の誤り 1 件だけが出ること、メッセージボックスを閉じてもダイアログが閉じないことを確認。静的検査 (`ui_guideline_check.py --all`)・`winforms-check` は、指摘 0 件 |
 | MFC: `DoDataExchange` に検査を入れる形 (4.3 の「検査を行う場所は、2 つある」) | 実機・UI テストで確認 (2026-12-01) | 範囲外・21 文字で OK を押すと、閉じず、誤りの欄にフォーカスが移り、全選択された。メッセージボックスなし。誤りを直して OK で閉じる。**VS の出力ウィンドウの ASSERT・TRACE は、未確認** (確認用セッションから見えない)。`pDX->Fail()` の挙動は、MFC のソース (VS 2022・VS 18 の `dlgdata.cpp`) でも確認済み |
+| MFC: `/new-solution --type mfc-dialog` のひな形 `SampleDlg` (`DoDataExchange` に検査を入れる形。v2.120.0) | 実機・UI テスト・目視で確認 (2026-12-01、MfcV3。**v2.121.0 の「誤りがある間は OK を無効にする」は、実機未確認**) | ビルド警告 0、単体テスト 11 件・UI テスト 5 件が通り、`mfc-check`・`ui_guideline_check.py --all` が 0 件。21 文字の名前で OK を押すと、閉じず、名前の欄にフォーカスと全選択、赤い誤りの文章 (一時の UI テスト 3 件で確認。確認後に削除)。「太郎」に直す・空のままの OK は、閉じる。目視でも OK、VS の出力ウィンドウに ASSERT・警告なし |
 | MFC: モードレスな倍率ダイアログ (4.8) | 目視 OK | 持ち主のフレーム・ビュー・破棄の順序も確認。`ES_NUMBER` の edit に数字以外を打つと、OS のバルーン (「許可されていない文字」) が出る。**これは、OS に任せる決定** (4.3 の「型付きのメンバーの変換エラーの対処」) |
 | 型違いの入力の UI テスト (4.7)・DPI 125% / 150% での文字切れ | 目視の範囲のみ | UI テストの自動化は、未実施 |
 
@@ -1064,15 +1065,23 @@ void OrderDlg::OnOK()
 
 **逐次更新のときの形 (いまの例)。** 入力欄のハンドラが、`UpdateData(TRUE)` で読み、`SaveToModel()` し、`RefreshOutputs()` (`Validate()` の結果を画面内に表示) を行う。`m_validateOnExchange` は `false` のままなので、`DoDataExchange` では検査しない。 (`DoDataExchange` に検査を入れる形では、`SaveToModel()` は `ExchangeModel` が行うので、ハンドラでは呼ばない。下の注意を参照。)
 
+- **OK ボタンを、有効にするか、無効にするかは、誤りの見せ方で決まる (UI ガイドライン UI-CTL-002: 無効なボタンは、理由が分かるようにする)。**
+
+  | 誤りの見せ方 | OK ボタン | 理由 |
+  |---|---|---|
+  | **画面内に、常に見える** (赤文字の欄。ひな形、注文ダイアログ) | **誤りがある間は、無効にする** (`RefreshOutputs` で、`IsValid` または `CanCommit`) | 理由は、すでに見えている。押しても反応しないボタンは、無効にする |
+  | **OK を押したときに、知らせる** (メッセージボックス) | **有効のまま** | OK を押す操作が、知らせる契機になる (無効にすると、押せず、何も出ない) |
+
+  **画面内に出す作りでも、`OnOK` の検査 (`DoDataExchange` の `Fail()`) は、残す。** Enter キー (既定のボタン) など、OK ボタン以外の経路の安全網である。ひな形 (v2.121.0) は、`IsValid` の間だけ OK を有効にし (空の名前は、誤りではないので、有効)、`OnOK` で検査も行う。**OK が無効のとき、Enter キーで `OnOK` が呼ばれるかは、実機で確認していない** (確認項目)。下の「実機で確かめた」(OK を押すと、閉じず、フォーカスと全選択) は、OK が有効だった v2.120.0 のひな形の結果である。
 - **逐次更新で、`DoDataExchange` の検査を行わない理由:** `pDX->Fail()` は、`PrepareEditCtrl` で決めた欄にフォーカスを移し、**文字を全選択**する (`SetFocus` と `EM_SETSEL(0, -1)`。`PrepareCtrl` だけだと、フォーカスだけで、全選択はしない)。打つたびに誤りで失敗すると、次の 1 文字が、全部を置き換えてしまう。**この挙動は、MFC のソース (VS 2022・VS 18 の `dlgdata.cpp` の `CDataExchange::Fail`) で確認した。** そのあと `CUserException` を投げ、`CWnd::UpdateData` が、黙って受けて `FALSE` を返す (`Fail()` 自身は、メッセージボックスを出さない)。
 - OK も適用もない画面 (4.8 のモードレス) は、逐次更新だけなので、`DoDataExchange` には、検査を入れない。
-- **この形 (`DoDataExchange` に検査を入れる) は、実機で確かめた** (2026-12-01。**ひな形 (`/new-solution` の `SampleDlg`、`/add-ui-host` の `GreetingDialog`) も、この形 (v2.120.0。ひな形の実機確認は、これから)**。ScreenModelMfc3 の注文ダイアログ。上のコードのとおりに変えて、UI テスト 11 件・単体テスト 22 件が通った)。範囲外 (数量 100) と 21 文字 (商品名) で OK を押すと、ダイアログは閉じず、誤りの欄にフォーカスが移り、全選択される。メッセージボックスは出ない。誤りを直して OK を押すと、閉じる。未入力の欄があるとき (誤りではない) は、`CanCommit()` が `false` なので、`Fail()` は呼ばれず、フォーカスも動かず、閉じない。
+- **この形 (`DoDataExchange` に検査を入れる) は、実機で確かめた** (2026-12-01。**ひな形 (`/new-solution` の `SampleDlg`、`/add-ui-host` の `GreetingDialog`) も、この形 (v2.120.0)。ひな形も、実機で確認した (MfcV3、2026-12-01。下の「確認状況」)**。ScreenModelMfc3 の注文ダイアログ。上のコードのとおりに変えて、UI テスト 11 件・単体テスト 22 件が通った)。範囲外 (数量 100) と 21 文字 (商品名) で OK を押すと、ダイアログは閉じず、誤りの欄にフォーカスが移り、全選択される。メッセージボックスは出ない。誤りを直して OK を押すと、閉じる。未入力の欄があるとき (誤りではない) は、`CanCommit()` が `false` なので、`Fail()` は呼ばれず、フォーカスも動かず、閉じない。
 - **この形で、気をつけること (MFC のソースで確認した 3 点と、実機で見つかった 1 点):**
   - **`UpdateData` の最中は、このダイアログへのコントロール通知 (`EN_CHANGE` など) は、配信されない** (`m_hLockoutNotifyWindow`)。`DoDataExchange` の中から、`UpdateData` を呼ぶ (再入する) と、デバッグ版で ASSERT になる。`ExchangeModel` が呼ぶ `SaveToModel()` や、通知で動く `OnModelChanged` は、`UpdateData` を呼ばない。
   - **`PrepareEditCtrl(0)` と `PrepareEditCtrl(-1)` は、ASSERT になり、存在しない ID は、例外になる** (「内部エラー」のメッセージボックスが出る)。誤りの対象の欄がない (`properties` が空) 画面全体の誤りでは、`ControlOf` が 0 を返す形にせず、`PrepareEditCtrl` を呼ばずに `Fail()` だけを呼ぶ (その場合、フォーカスは、最後に `DDX` が通った欄に移る)。
   - **`OnOK` でも、`m_updating` を `true` にして `UpdateData(TRUE)` を呼ぶ。** `ExchangeModel` の `SaveToModel()` が、値を変えて通知を出すと、`OnModelChanged` が `UpdateData(FALSE)` を呼び、**再入になる** (ASSERT)。ふだんは、逐次更新で、画面モデルの値が、すでに入力欄と同じなので、通知は出ないが、`m_updating` で、確実に止める (ひな形は、この形)。
   - **逐次更新のハンドラ (`OnInputChanged`) が `UpdateData(TRUE)` を呼ぶと、`DoDataExchange` が走り、`ExchangeModel` の `SaveToModel()` も走る。** ハンドラ側で、続けて `SaveToModel()` を呼ぶと、打つたびに、2 回実行される (実害はないが、無駄)。この形では、ハンドラは、`UpdateData(TRUE)` の後、`SaveToModel()` を呼ばず、`RefreshOutputs()` だけを呼ぶ。
-  - VS の出力ウィンドウの ASSERT・TRACE (`CDataExchange::Fail` の警告など) は、確認用セッションから見えず、**未確認**。デバッグ版を VS で実行して、出力ウィンドウを目で見ること。
+  - VS の出力ウィンドウの ASSERT・TRACE (`CDataExchange::Fail` の警告など) は、確認用セッションから見えない。**ひな形 (`SampleDlg`) のデバッグ版では、ユーザーが、出力ウィンドウを目で見て、ASSERT も警告も出ないことを確認した** (MfcV3、2026-12-01)。注文ダイアログ (ScreenModelMfc3) の形では、まだ見ていない。デバッグ版を VS で実行して、目で見ること。
 
 #### 型付きのメンバーの変換エラーの対処
 
@@ -1415,7 +1424,8 @@ TEST(OrderScreenModelTest, SetUnitPriceText_SameValue_DoesNotNotify)
 | スピンボタンを押す | 値が変わり、誤りの表示が正しく更新される。edit とスピンが、互いに書き換え続けない |
 
 - **メッセージボックスが出ないことの確かめ方:** 入力のあとに、アプリのトップレベルのウィンドウ (ダイアログのクラス `#32770`) が、増えていないことを確かめる。
-- **型付きの `DDX_Text` に戻したときの退行を防ぐ:** 静的には、`mfc-check` の検査 (型付きの `DDX_Text` と `DDV_*` の警告) で防ぐ (検査の追加は、別の変更)。
+- **型付きの `DDX_Text` に戻したときの退行を防ぐ:** 静的には、`mfc-check` の検査 (型付きの `DDX_Text` の `DLG012` と `DDV_*` の `DLG011`。v2.119.0) で防ぐ。
+- **フォーカスと全選択を UI テストで確かめるときの注意 (実機で分かった。2026-12-01):** 別のデスクトップで実行する MFC の標準コントロールは、UIA の `Automation.FocusedElement()` の `AutomationId`・`Equals`・`NativeWindowHandle` の比較が、使えなかった。**`GetWindowThreadProcessId(メインウィンドウの hwnd)` で、アプリのスレッド ID を取り、`GetGUIThreadInfo(スレッド ID, ref info)` の `hwndFocus` を、入力欄の `NativeWindowHandle` と比べる** と、確かめられた。全選択は、`TextPattern.GetSelection()` の文字が、入力欄の全文と一致するかで確かめる。
 - WinForms の `TextBox` も、同じ表で確かめる (`DataBindings` が、`string` のプロパティに結んでいるので、型変換の失敗は、そもそも起きない)。
 
 ### 4.8 モードレスなダイアログ (即時反映)

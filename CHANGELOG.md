@@ -2,6 +2,21 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.121.0] 2026-12-01 (MFC のひな形で、誤りがある間は OK ボタンを無効にする。**生成物の変更**)
+
+- **きっかけ:** v2.120.0 のひな形は、誤りがあっても OK が有効で、押すと、閉じず、フォーカスと全選択だけが起きた。誤りの理由が画面内に常に見える (赤文字の欄) 作りでは、押しても反応しないボタンは、無効にするほうが正しい (ユーザーの指摘)。ScreenModelMfc3 の注文ダイアログは、すでに `CanCommit` で OK を切り替えていた。
+- **変えたこと (`SampleDlg`・`GreetingDialog`):** `RefreshOutputs` に `GetDlgItem(IDOK)->EnableWindow(m_model.IsValid());` を追加した (ひな形の画面モデルには `CanCommit` がなく、`IsValid` がある。空の名前は、誤りではないので、有効のまま)。`OnOK` の検査 (`DoDataExchange` の `Fail()`) は、Enter キーなどの安全網として残した。
+- **手引き 4.3:** OK の有効・無効を、誤りの見せ方で決める表 (画面内に常に見える → 無効、押したときに知らせる (メッセージボックス) → 有効のまま) を追加。UI-CTL-002 に触れた。
+- **テスト:** 新規生成の `SampleDlg`・`GreetingDialog` の `RefreshOutputs` が、`IsValid` で `IDOK` を切り替えること (2 件)。
+- **実機は未確認:** OK が無効のとき、Enter キーで `OnOK` が呼ばれるか。新しい空のフォルダで `/new-solution --type mfc-dialog --layers data,logic`。
+- **影響:** 新規生成と `/add-ui-host` が作る分だけ。
+
+## [2.120.1] 2026-12-01 (v2.120.0 のひな形を、実機で確認した結果を、手引きと引き継ぎに反映した。文書のみ)
+
+- **実機で確認 (MfcV3。`/new-solution --type mfc-dialog --layers data,logic --tests gtest --ui-tests flaui`):** ビルド警告 0、単体テスト 11 件、UI テスト 5 件、`mfc-check`・`ui_guideline_check.py --all` が 0 件。一時の UI テストで、21 文字の名前で OK を押すと、閉じず、名前の欄にフォーカスと全選択、赤い誤りの文章。「太郎」に直す・空のままの OK は閉じる。目視 OK。VS の出力ウィンドウに、ASSERT も `CDataExchange::Fail` の警告も出ない。
+- **手引き:** 確認状況の表に、ひな形の行を追加。4.3 の「未確認」(出力ウィンドウ) を、ひな形では確認済みに。4.7 に、フォーカスと全選択を UI テストで確かめるときの注意 (別のデスクトップの MFC の標準コントロールでは、`FocusedElement()` の比較が使えず、`GetGUIThreadInfo` の `hwndFocus` と `TextPattern.GetSelection()` を使う) を追加。4.7 の「検査の追加は、別の変更」を、`DLG011`・`DLG012` (v2.119.0) に直した。
+- **引き継ぎ:** #339 を追加。落とし穴に、配布後に配布先を確かめること (`VERSION` と `grep`)、配布のスクリプトは `install/install.sh` であることを追加。
+
 ## [2.120.0] 2026-12-01 (MFC のひな形に、`DoDataExchange` で `Validate()` を行う形を入れた。**生成物の変更**)
 
 - **きっかけ:** 手引き 4.3 の「`DoDataExchange` に検査を入れる形」を、MFC のソースと実機で確認した (v2.119.2)。ひな形が、その形を持っていなかった (OK は `CDialog::OnOK` の既定で、誤りがあっても閉じた)。
