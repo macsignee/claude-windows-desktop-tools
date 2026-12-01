@@ -103,7 +103,7 @@ disable-model-invocation: true
    - `--ui-tests`: **質問しない。引数にも構成案 (`UIテスト`) にも指定がなければ、どの種類でも、既定の `none`** (UI テストは、あとから `/add-project ui-tests` か `--ui-tests flaui` で足せる)。**`flaui` と明示されたときだけ、作る。** UI テストは、ビルド → テストの流れに含めない (上の表のとおり)。
    - **矛盾する組み合わせ** (exe + `--layers none` + `--tests gtest`。**言語が混ざる指定は、含まない。手順 0 で止める**) は、その場で指摘して、どちらかを変えてもらう。
    - **言語が混ざる指定は、質問で直さず、** (WPF・WinForms に `--tests gtest` / `--layer-kind`、C++ に `--tests mstest`)、「混在は `/new-solution` では作らない。片方で作り、`/add-project` で、もう片方の層を足す」と伝えて、止める (`mstest` に変えるか聞くと、C++ の層が、黙って消える。ただし、C++ のメインに .NET の UI テスト (`--ui-tests flaui`) は、作れる)。
-2. **名前空間を決める** (層・DLL があるときだけ)。既定は、フォルダ名の大文字の頭文字 (例: `MFCTDDTest` → `mfctddt`)。読みにくいことがあるので、**案を示して、短い名前 (例: `tdd`) に変えるか、確認する。** 変える場合は、`--namespace` で渡す。
+2. **名前空間を決める** (層・DLL があるときだけ)。**既定は、フォルダ名の PascalCase** (規約 `cpp-common.md`: 名前空間は PascalCase。例: `MFCTDDTest` → `MFCTDDTest`、`my_app` → `MyApp`。C# のルート名前空間と、そろう)。長くて読みにくいときは、**短い名前を提案してよいが、それも PascalCase にする (例: `Tdd`)。すべて小文字の名前空間 (頭文字だけを並べたもの (例: `smta`) を含む) は、既定にも、提案にも、使わない。** 提案を示して、変えるか、確認する。変える場合は、`--namespace` で渡す。
 3. **案を示して、了承を得る (必ず止まる)。** 次の dry-run の出力を、要約して見せる。
    ```bash
    python3 <このSkillのフォルダ>/scripts/new_solution.py "$PWD" --type <..> --layers <..> --tests <..> [--layer-kind <..>] [--gtest <..>] [--namespace <..>] [--spec <..>] --dry-run

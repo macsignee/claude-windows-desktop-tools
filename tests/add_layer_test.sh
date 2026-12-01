@@ -103,7 +103,15 @@ import glob, xml.dom.minidom as m
 fs = glob.glob('$S/*/*.vcxproj')
 assert len(fs) == 5, fs
 [m.parse(f) for f in fs]"
-check "名前空間が、ソリューション名の頭文字 (tls)" grep -q 'namespace tls' "$S/DataLayer/DataLayerModuleInfo.h"
+check "名前空間の既定は、ソリューション名の PascalCase (ThreeLayerSample) (v2.114.0。規約 cpp-common.md の名前空間は PascalCase)" grep -q 'namespace ThreeLayerSample' "$S/DataLayer/DataLayerModuleInfo.h"
+check "default_namespace: 記号で区切って各語の先頭を大文字にし、残りは変えない。数字で始まれば App を付ける。空なら App" python3 -I -c "
+import sys; sys.path.insert(0, '$REPO/skills/cpp-test-first/scripts')
+import add_layer as al
+cases = {'ThreeLayerSample.sln': 'ThreeLayerSample', 'MFCTDDTest.slnx': 'MFCTDDTest', 'my_app.slnx': 'MyApp', 'my-app.sln': 'MyApp',
+         'screenModelTplA.slnx': 'ScreenModelTplA', 'myapp.slnx': 'Myapp', '3DView.slnx': 'App3DView', '___.slnx': 'App', 'Sample.slnx': 'Sample'}
+bad = {k: al.default_namespace(k) for k, v in cases.items() if al.default_namespace(k) != v}
+sys.exit(0 if not bad else (print(bad) or 1))
+"
 check "DLL の定義 DATALAYER_EXPORTS" grep -q 'DATALAYER_EXPORTS' "$S/DataLayer/DataLayer.vcxproj"
 check "DLL の種類" grep -q '<ConfigurationType>DynamicLibrary</ConfigurationType>' "$S/DataLayer/DataLayer.vcxproj"
 check "テストは exe" grep -q '<ConfigurationType>Application</ConfigurationType>' "$S/DataLayerTest/DataLayerTest.vcxproj"

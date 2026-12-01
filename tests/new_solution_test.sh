@@ -84,7 +84,8 @@ python3 "$NEW" "$D" --type mfc --layers logic --tests gtest >"$WORK/out5.txt" 2>
 check "メインに <TargetName>\$(ProjectName)_Main がある" grep -q '<TargetName>$(ProjectName)_Main</TargetName>' "$D/MFCTDDTest/MFCTDDTest.vcxproj"
 check "テスト exe (LogicLayerTest) には、付かない" bash -c "! grep -q TargetName '$D/LogicLayerTest/LogicLayerTest.vcxproj'"
 check "メインの vcxproj が XML として正しい" xml_ok "$D"
-check "名前空間の既定 (大文字の頭文字)" grep -q 'namespace mfctddt' "$D/LogicLayer/LogicLayerModuleInfo.h"
+check "名前空間の既定 (フォルダ名の PascalCase。v2.114.0)" grep -q 'namespace MFCTDDTest' "$D/LogicLayer/LogicLayerModuleInfo.h"
+check "SKILL.md: 名前空間は PascalCase で提案する。すべて小文字 (頭文字だけの mfctddt・tdd のようなもの) を、既定にも提案にも書かない" bash -c "s='$REPO/skills/new-solution/SKILL.md'; grep -q 'PascalCase' \"\$s\" && grep -q 'すべて小文字' \"\$s\" && ! grep -q 'mfctddt' \"\$s\" && ! grep -q '例: \`tdd\`' \"\$s\""
 
 echo "== 6. 矛盾する組み合わせ・不正な入力"
 mkdir -p "$WORK/R/Bad1"; rc_is 2 "exe + 層なし + テストあり -> rc 2" python3 "$NEW" "$WORK/R/Bad1" --type console --layers none --tests gtest
@@ -131,7 +132,7 @@ python3 "$NEW" "$D" --tests gtest >"$WORK/out7.txt" 2>&1; rc=$?
 check "DataLayerTest と LogicLayerTest が増えた (計 5 プロジェクト)" bash -c "[ -f '$D/DataLayerTest/DataLayerTest.vcxproj' ] && [ -f '$D/LogicLayerTest/LogicLayerTest.vcxproj' ] && [ $(nprojects "$D/LateTest.slnx") -eq 5 ]"
 check "CLAUDE.md が、テスト: あり に更新された" grep -q '^- テスト: あり (GoogleTest)' "$D/CLAUDE.md"
 check "ロジックのテストが、データ層のヘッダを参照 (既存の DLL から読み取り)" grep -q 'ProjectDir)..\\DataLayer' "$D/LogicLayerTest/LogicLayerTest.vcxproj"
-check "既存の名前空間を、DLL のヘッダから読み取る" grep -q 'namespace lt' "$D/LogicLayer/LogicLayerModuleInfo.h"
+check "既存の名前空間を、DLL のヘッダから読み取る" grep -q 'namespace LateTest' "$D/LogicLayer/LogicLayerModuleInfo.h"
 check "XML が正しい" xml_ok "$D"
 rc_is 2 "もう一度 --tests gtest -> テストを足せる DLL がない (rc 2)" python3 "$NEW" "$D" --tests gtest
 rc_is 2 "後付けに --type は指定できない (rc 2)" python3 "$NEW" "$D" --tests gtest --type mfc
@@ -166,7 +167,7 @@ check "層は DLL のまま" grep -q DynamicLibrary "$D/LogicLayer/LogicLayer.vc
 D="$WORK/R/LibLate"; mkdir -p "$D"
 python3 "$NEW" "$D" --type lib --layers none --tests none >/dev/null 2>&1
 rc_is 0 "lib の、テストの後付け" python3 "$NEW" "$D" --tests gtest
-check "LibLateTest ができ、既存の名前空間を使う" bash -c "[ -f '$D/LibLateTest/LibLateTest.vcxproj' ] && grep -q 'll::LibLateModuleName' '$D/LibLateTest/TestLibLateModuleInfo.cpp'"
+check "LibLateTest ができ、既存の名前空間を使う" bash -c "[ -f '$D/LibLateTest/LibLateTest.vcxproj' ] && grep -q 'LibLate::LibLateModuleName' '$D/LibLateTest/TestLibLateModuleInfo.cpp'"
 rc_is 2 "exe + 層なしは、依然として、後付けできない" bash -c "mkdir -p '$WORK/R/ExeOnly2' && python3 '$NEW' '$WORK/R/ExeOnly2' --type win32 --layers none --tests none && python3 '$NEW' '$WORK/R/ExeOnly2' --tests gtest"
 
 echo "== 9. GoogleTest のソース方式 (--gtest source)"
