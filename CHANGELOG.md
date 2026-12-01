@@ -2,6 +2,18 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.116.0] 2026-12-01 (メインが MFC のとき、層の既定の種類を、MFC 拡張 DLL にした。**生成物の変更**)
+
+- **きっかけ:** `ScreenModelMfc2` で、MFC のダイアログアプリに、ロジック層・データ層を作ったところ、層が**通常の DLL** (`_USRDLL`、`_AFXEXT` なし) になり、`LogicLayerApi.h` のように、`<名前>Api.h` が付いた。設計 (`cpp-test-first` の `DLL-LAYOUT.md` の MFC 三層) は、ロジック DLL・データ DLL を、**MFC 拡張 DLL** としているが、`--layer-kind` の既定が `dll` で、メインが MFC のときも、拡張 DLL は、明示したときだけ作られていた。v2.113.0 で変えた「拡張 DLL の公開ヘッダーは `<名前>.h`」も、拡張 DLL で作られなければ、効かなかった。
+- **変えたこと:**
+  - `new_solution.py` (`/new-solution`): `--layer-kind` の既定を、**メインが MFC (`mfc`・`mfc-mdi`・`mfc-dialog`) のとき `mfc-ext-dll`**、MFC でないメイン (コンソール・Win32 など) のとき `dll` にした。**標準 DLL (`--layer-kind mfc-std-dll`)・通常の DLL (`--layer-kind dll`) は、明示して指定する。**
+  - `add_layer.py` (`/add-project layer` が使う): `--kind` の既定を、**ソリューションのメインが MFC (`UseOfMfc` のある exe。テスト exe は除く) のとき `mfc-ext-dll`**、そうでなければ `dll` にした。既定が拡張 DLL になったときは、`NOTE` を出す。
+  - `SKILL.md`・`README.md`・`DLL-LAYOUT.md`・生成される `CLAUDE.md` の説明を、新しい既定に合わせた。
+- **変えていないこと:** 標準 DLL・通常の DLL の公開ヘッダー (`<名前>Api.h`) は、そのまま。MFC でないメインの既定 (`dll`) も、そのまま。`add_ui_host.py` の UI DLL の既定 (標準 DLL) も、そのまま。
+- **契約の変更:** MFC のメインに、層を作るときの、**既定の層の種類が変わる** (`dll` → `mfc-ext-dll`)。`_AFXEXT`、`UseOfMfc=Dynamic`、`pch.h`、`dllmain.cpp`、`<名前>.h`、テスト exe の `UseOfMfc=Dynamic`。**すでに生成したソリューションは影響しない。** 通常の DLL のままにしたいときは、`--layer-kind dll` を指定する。
+- **確認:** `tests/new_solution_test.sh` (3 種類の MFC のメイン (`mfc`・`mfc-mdi`・`mfc-dialog`) の既定が拡張 DLL、`mfc-std-dll`・`dll` の明示、`console` の既定は通常の DLL、`SKILL.md` の記述)、`tests/add_layer_test.sh` (MFC のメインの既定が拡張 DLL、明示の `mfc-std-dll`・`dll`、MFC でないメインは通常の DLL) を、先に書いて落ちることを確かめ、実装して通した。既存のテストの期待 (「MFC の層の既定は通常の DLL」) は、新しい既定に直した。**生成したコードのビルドは、この環境ではできていない。** 実機で、MFC のダイアログアプリに、層を作って、ビルドを確かめる必要がある。
+- **配布:** `install.sh --skills-only` (`new-solution`・`cpp-test-first`)。
+
 ## [2.115.0] 2026-12-01 (MFC の画面モデルの通知の窓口を、小さなインターフェース `Subscribable` に分けた。**生成物の変更**)
 
 - **きっかけ:** `ScreenModelMfc` の査読の指摘。画面モデル (`SampleScreenModel`) は `Observable` を private 継承して実装を持つのに、画面のインターフェース (`SampleScreenModelInterface`) に `AddHandler` / `RemoveHandler` を純粋仮想で書き、実装側 (Fake を含む) に、`Observable` への転送の 2 メソッドを強いていた。ダイアログは、画面のインターフェースだけを知って購読するので、窓口はインターフェースに必要 (C# の `IMainScreenModel : INotifyPropertyChanged` と同じ) だが、転送は、無駄だった。

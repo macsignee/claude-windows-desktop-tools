@@ -24,6 +24,8 @@ UI (MFC exe)  ──▶  ロジック DLL  ──▶  データ DLL (のイン�
 - **テストは、DLL 単位。** DLL 1 つに、テスト exe 1 つ。名前は、`<DLL名>Test` (ウォッチャーの既定の検出パターン `(Test|Tests)\.exe$` に合わせる)。
 - UI 層にテストは作らない。
 
+**`/new-solution` と `add_layer.py` は、メインが MFC のとき、層の既定の種類を MFC 拡張 DLL (`mfc-ext-dll`) にする** (v2.116.0)。標準 DLL (`--layer-kind mfc-std-dll`)・通常の DLL (`--layer-kind dll`) は、明示して指定する。
+
 ### なぜ MFC 拡張 DLL なのか
 ロジック層・データ層で `CPoint` / `CObject` / `CArchive` など MFC の型やシリアライズ (`DECLARE_SERIAL` / `IMPLEMENT_SERIAL`) を扱う場合、各プロジェクトが MFC を個別に静的リンクすると、`CObject` 派生クラスの RTTI (`CRuntimeClass`) やモジュール状態が、DLL 境界をまたいで共有されず、実行時に不正な動作やクラッシュの原因になる。
 **MFC 拡張 DLL (MFC Extension DLL)** として作ることで、EXE (UI) と各 DLL が、同一の共有 MFC ランタイム (`mfc1xxu.dll` など) を使い、`CObject` 派生クラスのやり取り (生成・シリアライズ・型情報) が、プロジェクトをまたいでも正しく動く。

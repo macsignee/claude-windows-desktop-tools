@@ -187,6 +187,21 @@ def default_namespace(sln_path):
     return 'App' + ns if ns[0].isdigit() else ns
 
 
+def main_is_mfc(sln_dir):
+    """ソリューションのメインが MFC (UseOfMfc の exe) か。層の種類の既定 (MFC のメインなら、MFC 拡張 DLL) を決める。"""
+    for root, dirs, files in os.walk(sln_dir):
+        dirs[:] = [d for d in dirs if d not in ('packages', 'obj', '.vs', '.git', 'x64', 'x86', 'Win32', 'Debug', 'Release', 'vcpkg_installed', 'ThirdParty', '.claude-logs')]
+        for f in files:
+            if f.endswith('.vcxproj') and not re.search(r'Tests?\.vcxproj$', f):     # テスト exe は、除く (拡張 DLL のテスト exe も UseOfMfc=Dynamic の Application)
+                try:
+                    text = open(os.path.join(root, f), encoding='utf-8-sig').read()
+                except OSError:
+                    continue
+                if '<ConfigurationType>Application</ConfigurationType>' in text and '<UseOfMfc>' in text:
+                    return True
+    return False
+
+
 def detect_toolset(sln_dir):
     for root, dirs, files in os.walk(sln_dir):
         dirs[:] = [d for d in dirs if d not in ('packages', 'obj', '.vs', '.git', 'x64', 'Debug', 'Release')]
@@ -1219,7 +1234,7 @@ def main():
     ap.add_argument('name')
     ap.add_argument('--tests', choices=['none', 'gtest'], default='gtest')
     ap.add_argument('--tests-only', action='store_true')
-    ap.add_argument('--kind', choices=['dll', 'lib', 'mfc-lib', 'mfc-ext-dll', 'mfc-std-dll'], default='dll')
+    ap.add_argument('--kind', choices=['dll', 'lib', 'mfc-lib', 'mfc-ext-dll', 'mfc-std-dll'])   # 既定: メインが MFC (UseOfMfc の exe) なら mfc-ext-dll、そうでなければ dll
     ap.add_argument('--namespace')
     ap.add_argument('--uses', nargs='*', default=None)
     ap.add_argument('--role', choices=['data', 'logic', 'other'])
@@ -1243,6 +1258,9 @@ def main():
         die(f'フォルダがない: {sln_dir}')
     sln = find_solution(sln_dir)
     sln_text = open(sln, 'rb').read().decode('utf-8-sig')
+    kind = a.kind or ('mfc-ext-dll' if main_is_mfc(sln_dir) else 'dll')
+    if not a.kind and kind == 'mfc-ext-dll' and not a.tests_only:
+        print('NOTE: メインが MFC なので、層の種類の既定は mfc-ext-dll (MFC 拡張 DLL。MFC 三層の設計)。標準 DLL は --kind mfc-std-dll、通常の DLL は --kind dll で、明示して指定する')
 
     def registered(d):
         return re.search(r'["/\\]' + re.escape(d) + r'\.vcxproj', sln_text) is not None
@@ -1285,7 +1303,7 @@ def main():
         if a.tests == 'gtest':
             gmode, gstat = decide_gtest_mode(sln_dir, a.gtest)
             gfiles, gprojects, gguid = plan_gtest(sln_dir, gmode, toolset)
-        files, projects = build_files(a.name, ns, uses, toolset, tests=(a.tests == 'gtest'), kind=a.kind,
+        files, projects = build_files(a.name, ns, uses, toolset, tests=(a.tests == 'gtest'), kind=kind,
                                       gtest_mode=gmode, gtest_guid=gguid)
         files.update(gfiles)
         projects = projects + gprojects

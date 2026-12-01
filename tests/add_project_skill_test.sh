@@ -20,7 +20,7 @@ snapshot() { (cd "$1" && find . -type f | sort | xargs md5sum | md5sum); }
 
 # ---- C++ (MFC SDI + ロジック + データ + テスト)
 D="$T/Cpp"; mkdir -p "$D"
-python3 "$NEW" "$D" --type mfc --layers logic,data --tests gtest --gtest vcpkg >/dev/null 2>&1
+python3 "$NEW" "$D" --type mfc --layers logic,data --tests gtest --gtest vcpkg --layer-kind dll >/dev/null 2>&1   # 通常の DLL の層の状態の読み取りを確かめる (v2.116.0 から、MFC のメインの既定は拡張 DLL なので、dll を明示する)
 before="$(snapshot "$D")"
 out="$(python3 "$SS" "$D" 2>&1)"; rc=$?
 ok "cpp: rc=0、何も書かない (読み取りだけ)" "$([ $rc = 0 ] && [ "$(snapshot "$D")" = "$before" ] && echo 1 || echo 0)"
@@ -31,6 +31,12 @@ ok "cpp: 食い違いなし (MISMATCH なし)、向きの違反なし" "$([ "$(l
 ok "cpp: メインが、層を参照していない → SUGGEST_REF (メイン -> ロジック)。データは、ロジックが include で使うので、出ない" "$([ "$(has "$out" 'SUGGEST_REF: Cpp -> LogicLayer')" = 1 ] && [ "$(has "$out" '-> DataLayer')" = 0 ] && echo 1 || echo 0)"
 ok "cpp: ADDABLE に、層・UI DLL + 画面ホスト・UI テスト (メインが画面あり)。テストは揃っているので、tests-for は出ない" "$([ "$(has "$out" 'ADDABLE: layer |')" = 1 ] && [ "$(has "$out" 'ADDABLE: ui-host |')" = 1 ] && [ "$(has "$out" 'ADDABLE: ui-tests:Cpp |')" = 1 ] && [ "$(has "$out" 'tests-for:')" = 0 ] && echo 1 || echo 0)"
 ok "cpp: ADDABLE の例は、既存のスクリプトの --dry-run を指す (add_layer.py / add_ui_host.py)" "$([ "$(has "$out" 'add_layer.py "<SLN_DIR>" <Name>')" = 1 ] && [ "$(has "$out" 'add_ui_host.py "<SLN_DIR>"')" = 1 ] && echo 1 || echo 0)"
+
+# ---- v2.116.0: MFC のメインの既定の層は、拡張 DLL (状態の読み取りが、種類を mfc-ext-dll と見分ける)
+D="$T/DefExt"; mkdir -p "$D"
+python3 "$NEW" "$D" --type mfc-dialog --layers logic,data --tests gtest --gtest vcpkg >/dev/null 2>&1
+out="$(python3 "$SS" "$D" 2>&1)"
+ok "mfc: メインが MFC で --layer-kind なし → 層は拡張 DLL (PROJECT: LogicLayer | mfc-ext-dll | …)" "$([ "$(has "$out" 'PROJECT: LogicLayer | mfc-ext-dll |')" = 1 ] && [ "$(has "$out" 'PROJECT: DataLayer | mfc-ext-dll |')" = 1 ] && echo 1 || echo 0)"
 
 # ---- C++: テストのない層 → tests-for、MFC の層の種類
 D="$T/NoTests"; mkdir -p "$D"
@@ -155,7 +161,7 @@ ok "SKILL.md: 手順 3 の「変わるのは…だけ」に ui-host の例外 (G
 
 # ---- 「- 層:」の「役割:名前」で、名前に役割の語がない層の役割を決める (v2.54.0。AR3 の発見)
 D="$T/Role"; mkdir -p "$D"
-python3 "$NEW" "$D" --type mfc-dialog --layers data --tests none >/dev/null 2>&1
+python3 "$NEW" "$D" --type mfc-dialog --layers data --tests none --layer-kind dll >/dev/null 2>&1   # DataLayer は、通常の DLL (v2.116.0 から、MFC のメインの既定は拡張 DLL なので、dll を明示する)
 python3 "$AL" "$D" ExtLayer --kind mfc-ext-dll --tests none >/dev/null 2>&1
 out="$(python3 "$SS" "$D" 2>&1)"
 ok "role: 名前に役割の語がない ExtLayer は、「- 層:」に書かれていないと other" "$(has "$out" 'PROJECT: ExtLayer | mfc-ext-dll | other |')"

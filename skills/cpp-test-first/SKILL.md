@@ -55,7 +55,7 @@ description: Windows デスクトップの C++ (Visual Studio / MSBuild。MFC・
    python3 <このSkillのフォルダ>/scripts/add_layer.py "$SLN_DIR" DataLayer --tests gtest
    python3 <このSkillのフォルダ>/scripts/add_layer.py "$SLN_DIR" LogicLayer --tests gtest --uses DataLayer
    ```
-   - `--tests gtest` (既定): DLL と、`<Name>Test` を足す。`--kind lib`: 静的ライブラリ。`--tests-only`: すでにある DLL に、テストだけを足す。
+   - `--tests gtest` (既定): DLL と、`<Name>Test` を足す。`--kind` の既定は、**ソリューションのメインが MFC なら `mfc-ext-dll`**、そうでなければ `dll` (v2.116.0。標準 DLL は `--kind mfc-std-dll`、通常の DLL は `--kind dll` で、明示する)。`--kind lib`: 静的ライブラリ。`--tests-only`: すでにある DLL に、テストだけを足す。
    - GoogleTest は、**すでにあるソリューションと、同じ方式**で足される (`--gtest auto`。`gtest` プロジェクトがあれば source、それ以外は **vcpkg**。旧 NuGet 方式 (nuget) は、v2.31.0 で廃止。`packages\` に旧方式のテストがあっても、新しいテストは vcpkg で、出力に `NOTE: … 旧 NuGet 方式 …` が出る)。vcpkg 方式では、`vcpkg.json` に gtest が入り、テスト exe に `main.cpp` が置かれる。
    - 名前の既定は `DataLayer` / `LogicLayer`。終了コード 3 (すでに存在) は、何も書かれていない。**既存のプロジェクトを、上書きしない。**
    - 層を足したら、`CLAUDE.md` の `- 層:` の行も、実際の構成に合わせる。

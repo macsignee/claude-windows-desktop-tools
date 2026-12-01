@@ -25,7 +25,7 @@ Usage:
            / wpf (WPF、MVVM。.NET。ソリューションは .slnx、各プロジェクトは SDK 形式の .csproj。NuGet の復元は、ウォッチャーのビルドが行う)
   --layers 作る層: logic -> LogicLayer、data -> DataLayer。none は、層を作らない。
            名前を変えるなら logic:OrderLogic,data:OrderData のように指定する (省略時の既定の名前は、作成後に変更もできる)
-  --layer-kind 層の種類: dll (既定) / lib (静的ライブラリ) / mfc-lib (MFC の静的ライブラリ。StaticLibrary、共有 MFC (UseOfMfc=Dynamic)、pch.h。メインが MFC (mfc / mfc-mdi / mfc-dialog) のときだけ。使う側の MFC の exe・MFC 標準 DLL・テスト exe も、UseOfMfc=Dynamic) / mfc-ext-dll (MFC 拡張 DLL。MFC の型・シリアライズを持ち込む層。メインが MFC (mfc / mfc-mdi / mfc-dialog) のときだけ) / mfc-std-dll (MFC 標準 DLL。共有 MFC。CWinApp 派生の theApp。エクスポート関数の先頭に AFX_MANAGE_STATE。メインは何でもよい)。全部の層に、同じ種類を使う
+  --layer-kind 層の種類: 既定は、メインが MFC (mfc / mfc-mdi / mfc-dialog。MFC 三層) のとき mfc-ext-dll、MFC でないメインのとき dll。標準 DLL (mfc-std-dll)・通常の DLL (dll) は、明示して指定する / dll (通常の DLL) / lib (静的ライブラリ) / mfc-lib (MFC の静的ライブラリ。StaticLibrary、共有 MFC (UseOfMfc=Dynamic)、pch.h。メインが MFC (mfc / mfc-mdi / mfc-dialog) のときだけ。使う側の MFC の exe・MFC 標準 DLL・テスト exe も、UseOfMfc=Dynamic) / mfc-ext-dll (MFC 拡張 DLL。MFC の型・シリアライズを持ち込む層。メインが MFC (mfc / mfc-mdi / mfc-dialog) のときだけ) / mfc-std-dll (MFC 標準 DLL。共有 MFC。CWinApp 派生の theApp。エクスポート関数の先頭に AFX_MANAGE_STATE。メインは何でもよい)。全部の層に、同じ種類を使う
   --tests  gtest: 作った DLL / 静的ライブラリ (層と、メインが dll / lib ならメイン) に、<名前>Test (GoogleTest の exe) を作る。none: テストを作らない
   --gtest  GoogleTest の入れ方: auto (既定。vcpkg。すでに gtest プロジェクトがあれば source) /
            vcpkg (vcpkg.json に gtest を入れ、テスト exe に main.cpp を置く。baseline と install は、ウォッチャー経由: package_once.sh) /
@@ -1958,8 +1958,8 @@ def claude_md(name, kind, layers, tests, layer_kind='dll', gtest_mode='vcpkg', p
         lk_note = ('- ロジック層・データ層は、MFC 拡張 DLL (`UseOfMfc=Dynamic`、`_AFXEXT`。`_USRDLL` は付けない)。`CObject` 派生クラスには `AFX_EXT_CLASS`、それ以外の公開には `<名前>_API` を付ける。'
                    'テスト exe も、同じ共有 MFC ランタイム (`UseOfMfc=Dynamic`) を使う。**.cpp は、先頭で `#include "pch.h"` する** (`cpp-test-first` の `DLL-LAYOUT.md`)。')
     else:
-        lk_note = (f'- ロジック層・データ層は、{lk}。生成される既定は、MFC を使わない通常の{lk}。MFC の型 (`CObject` 派生・シリアライズ) を持ち込む場合は、'
-                   'MFC 拡張 DLL (`--layer-kind mfc-ext-dll`。メインが MFC のとき) にする。MFC のリソース・ダイアログを持つ、MFC なしの exe からも使う DLL は、MFC 標準 DLL (`--layer-kind mfc-std-dll`) (`cpp-test-first` の `DLL-LAYOUT.md`)。')
+        lk_note = (f'- ロジック層・データ層は、{lk}。**メインが MFC のときの既定は、MFC 拡張 DLL (`--layer-kind mfc-ext-dll`。MFC 三層)** で、これは、`--layer-kind dll` を明示して作った、MFC を使わない通常の{lk}である (MFC のメインでないときの既定は、通常の DLL)。'
+                   'MFC の型 (`CObject` 派生・シリアライズ) を持ち込む場合は、MFC 拡張 DLL (`--layer-kind mfc-ext-dll`。メインが MFC のとき) にする。MFC のリソース・ダイアログを持つ、MFC なしの exe からも使う DLL は、MFC 標準 DLL (`--layer-kind mfc-std-dll`) (`cpp-test-first` の `DLL-LAYOUT.md`)。')
     out = f"""# CLAUDE.md ({name})
 
 C++ のプロトタイプ。ソリューション: `{name}.slnx` (フォルダ名と同名)。
@@ -2835,7 +2835,7 @@ def create_mode(a, folder, name):
             '(層を作るか、--tests none にする)')
     ns = a.namespace or AL.default_namespace(name + '.slnx')
     toolset = a.toolset or 'v145'
-    lkind = a.layer_kind or 'dll'
+    lkind = a.layer_kind or ('mfc-ext-dll' if a.type in MFC_TYPES else 'dll')   # メインが MFC (MFC 三層) なら、層は MFC 拡張 DLL。標準 DLL (mfc-std-dll)・通常の DLL (dll) は、明示して指定する (v2.116.0)
     if lkind == 'mfc-ext-dll' and a.type not in MFC_TYPES:
         die('--layer-kind mfc-ext-dll (MFC 拡張 DLL) は、メインが MFC (mfc / mfc-mdi / mfc-dialog) のときだけ指定できる '
             '(MFC のランタイムを持たない exe は、拡張 DLL を使えない)')
