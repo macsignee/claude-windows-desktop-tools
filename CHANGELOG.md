@@ -2,6 +2,17 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.114.0] 2026-12-01 (C++ の名前空間の既定を、ソリューション名の PascalCase にした。**生成物の変更**)
+
+- **きっかけ:** 規約 (`rules/cpp-common.md`) は、名前空間を PascalCase と定めているのに、`/new-solution` と `add_layer.py` が、ソリューション名の大文字の頭文字を、小文字にして並べた名前空間 (`ScreenModelTplA` → `smta`) を、既定にしていた。さらに、`new-solution` の SKILL.md の手順が、「短い名前 (例: `tdd`) に変えるか確認する」と書いていたため、構成案の提案も、すべて小文字のものが、優先されていた。
+- **変えたこと:**
+  - `add_layer.py` の `default_namespace`: ソリューション名の PascalCase にする。記号 (`-`・`_`・`.`・空白など) で区切り、**各語の先頭だけを大文字にし、残りは変えない** (`MFCTDDTest` はそのまま、`my_app` → `MyApp`、`screenModelTplA` → `ScreenModelTplA`)。数字で始まるときは `App` を前に付ける (`3DView` → `App3DView`)。空なら `App`。`--namespace` の説明文も直した。
+  - `new-solution` の `SKILL.md` (手順 2): 既定を PascalCase にし、**短い名前の提案も PascalCase にする (例: `Tdd`)。すべて小文字の名前空間 (頭文字だけを並べたものを含む) は、既定にも提案にも使わない**と明記した。
+- **変えていないこと:** `--namespace` で明示した名前は、そのまま使う。C# のルート名前空間は、もともとソリューション名のまま (PascalCase) で、変えていない。
+- **契約の変更:** 新しく生成する C++ のソリューションの、名前空間が変わる (`smta` → `ScreenModelTplA`)。**すでに生成したソリューションは影響しない** (既存の層の名前空間は、`ModuleInfo.h` から読む。手で直さなくてよい)。
+- **確認:** `tests/add_layer_test.sh` (名前空間の既定、`default_namespace` の 9 つの入力)、`tests/new_solution_test.sh` (既定の名前空間、`SKILL.md` に小文字の提案がないこと、後付けのテストが既存の名前空間を使うこと) を、先に書いて落ちることを確かめ、実装して通した。全テストが通る。**生成したコードのビルドは、この環境ではできていない** (実機で、`/new-solution` で C++ の層つきのソリューションを生成して、確かめる必要がある)。
+- **配布:** `install.sh --skills-only` (`new-solution`・`cpp-test-first`)。
+
 ## [2.113.0] 2026-12-01 (MFC 拡張 DLL の、公開マクロのヘッダーの名前を `<モジュール名>.h` にした。**生成物の変更**)
 
 - **きっかけ:** MFC 拡張 DLL (`--kind mfc-ext-dll`) の、`__declspec(dllexport)` のマクロを持つヘッダーが、`<モジュール名>Api.h` だった。`<モジュール名>.h` にしたい、という要望。

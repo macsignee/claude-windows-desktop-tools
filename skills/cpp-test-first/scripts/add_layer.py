@@ -18,7 +18,7 @@ Usage: python3 add_layer.py <SLN_DIR> <Name> [--kind dll|lib|mfc-lib|mfc-ext-dll
                       builtin-baseline の固定と gtest の取得は、ウォッチャー経由 (package_once.sh 'vcpkg baseline' 'vcpkg install')
                source: ThirdParty/googletest のソースを、静的ライブラリ gtest としてビルドする (vcpkg が使えないとき)
                (packages\\ に旧 NuGet 方式のテストがあるソリューションは、そのまま使える。新しいテストは vcpkg 方式で作り、注意の行 (NOTE) を出す)
-  --namespace  C++ の名前空間 (既定: ソリューション名の、大文字の頭文字を、小文字にしたもの。例: ThreeLayerSample -> tls)
+  --namespace  C++ の名前空間 (既定: ソリューション名の PascalCase。例: ThreeLayerSample -> ThreeLayerSample、my_app -> MyApp)
   --uses       この DLL が、ヘッダ (インターフェース) を参照する、別のプロジェクトのフォルダ名 (複数可)。
                インクルードパスに追加するだけで、リンクはしない (例: ロジック DLL が --uses DataLayer)。
                下の層が上の層を --uses すると (例: データ層が LogicLayer)、何も書かずに止まる (終了コード 2。メイン → 画面 → ViewModel → ロジック → データ)
@@ -177,9 +177,14 @@ def find_solution(sln_dir):
 
 
 def default_namespace(sln_path):
+    """C++ の名前空間の既定: ソリューション名の PascalCase (規約 cpp-common.md: 名前空間は PascalCase)。
+    記号 (- _ . 空白など) で区切り、各語の先頭だけを大文字にし、残りは変えない (MFCTDDTest は、そのまま。my_app は MyApp)。
+    数字で始まるときは、App を前に付ける。空なら App。"""
     stem = os.path.splitext(os.path.basename(sln_path))[0]
-    caps = re.findall(r'[A-Z]', stem)
-    return (''.join(caps).lower() if len(caps) >= 2 else re.sub(r'\W', '', stem).lower()) or 'app'
+    ns = ''.join(w[0].upper() + w[1:] for w in re.split(r'[^0-9A-Za-z]+', stem) if w)
+    if not ns:
+        return 'App'
+    return 'App' + ns if ns[0].isdigit() else ns
 
 
 def detect_toolset(sln_dir):
