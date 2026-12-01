@@ -9,7 +9,7 @@
 | 範囲 | 状況 | 備考 |
 |---|---|---|
 | WinForms: 注文入力ダイアログ (3 章。`DataBindings` 版) | 目視 OK | ボタンの並び (OK → キャンセル) も OK |
-| WinForms: `/new-solution` のひな形の `MainForm` (`DataBindings` 版。v2.118.0) | **未確認** | 誤りの欄 (`NameErrorLabel`)・`InvalidName` の UI テストを含む。新しい空のフォルダで `/new-solution --type winforms --ui-tests flaui` を実行し、ビルド・単体テスト・UI テスト・目視で確かめる |
+| WinForms: `/new-solution` のひな形の `MainForm` (`DataBindings` 版。v2.118.0) | 目視 OK | 誤りの欄 (`NameErrorLabel`)・`InvalidName` の UI テストを含む。ビルド・単体テスト 13 件・UI テスト 6 件・静的検査 (`winforms-check`・`ui_guideline_check.py --all` が 0 件) も合格 (2026-12-01) |
 | MFC: 注文入力ダイアログ (4.1〜4.6。モーダル) | 目視 OK | 差分は、手引きに反映済み (4.3 の「実機で確かめて分かった注意点」)。静的検査 (`UIG-LAY006`・`UIG-LAY005T`) は、指摘 0 件 |
 | WinForms: 誤りをメッセージボックスで見せる版 (3.3) | 目視 OK | フォーカスと全選択、先頭の誤り 1 件だけが出ること、メッセージボックスを閉じてもダイアログが閉じないことを確認。静的検査 (`ui_guideline_check.py --all`)・`winforms-check` は、指摘 0 件 |
 | MFC: モードレスな倍率ダイアログ (4.8) | 目視 OK | 持ち主のフレーム・ビュー・破棄の順序も確認。`ES_NUMBER` の edit に数字以外を打つと、OS のバルーン (「許可されていない文字」) が出る。**これは、OS に任せる決定** (4.3 の「型付きのメンバーの変換エラーの対処」) |
