@@ -2,6 +2,17 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.118.0] 2026-12-01 (WinForms のひな形の `MainForm` を、`DataBindings` の形にした。**生成物の変更・`IMainScreenModel` の契約の変更**)
+
+- **きっかけ:** 手引き 3.3 の形 (コントロールと画面モデルのプロパティを `DataBindings` で 1 行ずつ結ぶ) に、ひな形の `MainForm` が合っていなかった (`PropertyChanged` のたびに `Render()` で全コントロールを書き直し、入力欄の `TextChanged` も自分で受けていた)。また、WPF・MFC のひな形にある誤りの欄と `InvalidName` の UI テストが、WinForms になかった。
+- **変えたこと:**
+  - `IMainScreenModel` / `MainScreenModel` (`add_project.py`): `string ErrorText { get; }` を足した (`Validate()` の誤りを、改行でつないだ文章。誤りがなければ空)。`Name` の setter が `ErrorText` も通知する。生成される `MainScreenModelTests` に、`ErrorText` のテスト 2 件を足し、通知のテストに `ErrorText` を加えた (7 → 9 件)。
+  - `MainForm.cs`: `Render()` と `TextChanged` のハンドラーをなくし、`Bind` を `DataBindings.Add` の 4 行にした (名前欄は `OnPropertyChanged`、挨拶・誤り・クリアの有効は表示専用)。
+  - `MainForm.Designer.cs`: 誤りの `Label` (`NameErrorLabel`。赤文字 `Color.Firebrick`) を、名前欄と挨拶の間に足した (行は 4 つ)。
+  - `add_ui_tests.py`: Designer に `NameErrorLabel` があるときだけ、WinForms にも `InvalidName` の UI テストを足す。
+- **実機は未確認:** この環境には `dotnet` がなく、生成コードのコンパイルと実行は、実機でしか確かめられない。新しい空のフォルダで `/new-solution --type winforms --ui-tests flaui`。
+- **影響:** 新規生成と `/add-project` が作る分だけ。すでに作った WinForms のソリューションは、変わらない (`NameErrorLabel` がない Form には、`InvalidName` のテストを足さない)。
+
 ## [2.117.3] 2026-12-01 (スピンボタンの名前付けを、実機で確かめて、手引きに書いた。文書のみ)
 
 - **実機の結果 (ScreenModelMfc3、FlaUI):** スピンボタンに `SetWindowText(_T("数量の増減"))` を `OnInitDialog` で呼ぶと、UIA の `Name` と `LegacyIAccessible.Name` が「数量の増減」になった。見た目・動きに変化なし。`IAccPropServices` は試していない (要らない)。

@@ -1474,6 +1474,16 @@ FAKE_TESTS_WINFORMS = '''
         Assert.IsTrue(Find("ClearButton").IsEnabled, "クリアボタンが、有効でない");
     }'''
 
+# 誤りの欄 (NameErrorLabel) が、Designer にあるときだけ足す (v2.118.0 より前に作った Form には、ない)
+FAKE_TESTS_WINFORMS_ERROR = '''
+
+    [TestMethod, FakeScreen("Main", "InvalidName")]
+    public void FakeScreen_InvalidName_ShowsTheErrorText()
+    {
+        Assert.IsTrue(WaitFor(() => Find("NameErrorLabel").Name == "名前は 20 文字以内で入力してください"),
+            "誤りの文章が、出ない: " + Find("NameErrorLabel").Name);
+    }'''
+
 FAKE_TESTS_WPF = '''
 
     // シナリオ (状態の再現)。[FakeScreen] の間だけ、メイン画面に、シナリオの初期状態が当たる。
@@ -1747,6 +1757,8 @@ def main():
             # ひな形のシナリオの切り替え (ScreenModelSelector.cs) があるときだけ、シナリオの UI テストを足す
             if standard and os.path.isfile(os.path.join(sln_dir, app, 'ScreenModelSelector.cs')):
                 fake_winforms = FAKE_TESTS_WINFORMS
+                if 'NameErrorLabel.Name = "NameErrorLabel";' in t:
+                    fake_winforms += FAKE_TESTS_WINFORMS_ERROR
 
     mfc_ids = {}
     if kind == 'cpp':
