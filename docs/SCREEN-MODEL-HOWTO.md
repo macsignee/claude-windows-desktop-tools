@@ -814,6 +814,7 @@ BOOL OrderDlg::OnInitDialog()
 
     m_quantitySpin.SetBuddy(GetDlgItem(IDC_ORDER_QUANTITY_EDIT));
     m_quantitySpin.SetRange32(1, 99);                   // クリックで動く幅。規則は、Validate() が決める
+    m_quantitySpin.SetWindowText(_T("数量の増減"));      // スピンボタンのアクセシブル名 (UIA の Name)。付けないと空になる (下の注意)
     static_cast<CEdit*>(GetDlgItem(IDC_ORDER_PRODUCT_EDIT))
         ->SetLimitText(md::OrderScreenModel::MaxProductNameLength);   // DDV_MaxChars の代わり。数は、画面モデルの定数
 
@@ -1002,7 +1003,7 @@ END
 - 同種のダイアログが増えたら、ボタンの位置と順序を同一にする (UI-LAY-009)。
 - `ES_NUMBER` は、数字以外を打てなくする補助である (数字かどうかを決めるのは `Validate()`)。
 - **ラベル (`LTEXT`) は、入力欄の直前に置く。** MFC (Win32) は、`.rc` で直前にあるスタティックの文字を、入力欄のアクセシブル名 (UIA の `Name`) にする (`&P` は「(P)」の形になる)。UI-ACC-001・002 は、これで満たされ、`AutomationProperties` に当たる明示は要らない (実機の UI テストで確認。2026-12-01)。ラベルを入力欄から離して置く、間に別の部品を挟むと、名前が付かない。
-- **スピンボタン (`msctls_updown32`) の `Name` は、空になる** (直前が入力欄で、ラベルではないため。実機で確認)。名前を付ける方法 (候補: `IAccPropServices::SetHwndPropStr` で `PROPID_ACC_NAME`) は、**未確認**。付けないなら、キーボードの矢印 (`UDS_ARROWKEYS`) で同じ操作ができることを、代わりの手段として、レビューの記録に書く。
+- **スピンボタン (`msctls_updown32`) には、`OnInitDialog` で `SetWindowText` により名前を付ける** (上のコードの 1 行)。付けないと、`Name` は空になる (直前が入力欄で、ラベルではないため)。`SetWindowText` で、UIA の `Name` と `LegacyIAccessible` の `Name` に「数量の増減」が付くことを、実機で確認した (2026-12-01。見た目と動きに変化なし。`IAccPropServices` は要らない)。`.rc` の `CONTROL` の最初の文字列は、同じ効果かを、確かめていない。
 
 **流れ**
 
