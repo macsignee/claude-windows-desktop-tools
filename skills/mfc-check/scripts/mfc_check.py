@@ -35,6 +35,8 @@ Usage: mfc_check.py <dir> [--json <out.json>] [--max-lines 40] [--all]
   DLG008 info    同じダイアログに、同じニーモニック (&X) が重複
   DLG009 info    AFX_DIALOG_LAYOUT が、存在しないダイアログのもの (VS が残した、不要な定義)
   DLG010 warning 同じメンバーを、複数の DDX_Control に渡している (2 回目以降は、MFC が何もしない)
+  DLG011 warning 画面モデルを使うダイアログの DoDataExchange に、DDV_* (自作の DDV_ も含む) がある (v2.119.0。失敗すると、自分でメッセージボックスを出し、検査が Validate() から外れる)
+  DLG012 warning 画面モデルを使うダイアログの DDX_Text が、CString ではない型 (int・double など) のメンバーで受けている (v2.119.0。変換に失敗すると、MFC が固定の文章のメッセージボックスを出す)
   MDI001 warning CMDIFrameWnd 派生のフレームが、OnCreateClient を上書きせず、IDR_MAINFRAME のメニューが 2 項目未満 (MFC の既定の OnCreateClient が、Window メニューを「右から 2 番目」と推測して、起動時に ASSERT で止まる)
   NSP001 warning CObject 派生のクラス (CDialog / CView / CDocument / CFrameWnd などを含む) が、名前空間の中にある (v2.89.0)
   DEC001 warning CObject 派生のクラスに、DECLARE_DYNAMIC / DECLARE_DYNCREATE / DECLARE_SERIAL がない (CWinApp / CWinThread 派生は除く)
@@ -774,12 +776,28 @@ def check_dialogs(p, codes, rcinfo, classes, used_outside_maps):
                 p.add("DLG007", "warning", f"{cname}::DoDataExchange が、基底クラスの DoDataExchange を呼んでいない",
                       p.rel(path), lineno(code, o))
             binds = {}          # DDX_Control のメンバー -> [(ID, 開始, 終了, 行)]
+            # 画面モデルを使うダイアログか (クラスの宣言、または DoDataExchange のあるファイルに、ScreenModel を含む名前がある)
+            uses_sm = bool(SCREEN_MODEL_USE.search(c["own"]) or SCREEN_MODEL_USE.search(code))
+            if uses_sm:
+                # DLG011: DDV_* (自作の DDV_ も含む)。失敗すると、自分でメッセージボックスを出し、検査が Validate() から外れる
+                for vm in re.finditer(r"\b(DDV_\w+)\s*\(", body):
+                    p.add("DLG011", "warning", f"{cname}: {vm.group(1)} は、使わない (画面モデルを使うダイアログ。DDV は、失敗すると、"
+                          "自分でメッセージボックスを出して UpdateData を失敗させ、検査が画面モデルの Validate() から外れる。"
+                          "検査と誤りの文章は、画面モデルの Validate() に置く)", p.rel(path), lineno(code, o + vm.start()))
             for dm in re.finditer(r"\b(DD[XV]_\w+)\s*\(\s*\w+\s*,\s*(ID\w+)\s*(?:,\s*([\w.\[\]>\-]+))?", body):
                 line = lineno(code, o + dm.start())
                 handled.add((path, line))
                 macro, cid, member = dm.group(1), dm.group(2), dm.group(3)
                 if macro == "DDX_Control" and member:
                     binds.setdefault(member, []).append((cid, dm.start(), dm.end(), line))
+                if uses_sm and macro == "DDX_Text" and member:
+                    # DLG012: 型付きのメンバー (int・double など)。変換に失敗すると、MFC が固定の文章のメッセージボックスを出す
+                    # (型が、クラスの宣言から分からないとき (継承したメンバーなど) は、報告しない)
+                    mt = re.search(r"\b([A-Za-z_]\w*)\s+%s\s*(?:\[[^\]]*\])?\s*;" % re.escape(member), c["own"])
+                    if mt and mt.group(1) not in CSTRING_TYPES:
+                        p.add("DLG012", "warning", f"{cname}: DDX_Text({cid}, {member}) のメンバーの型 {mt.group(1)} が、CString ではない "
+                              "(画面モデルを使うダイアログ。変換に失敗すると、MFC が固定の文章のメッセージボックスを出し、UpdateData が失敗する。"
+                              "CString で受け、数字かどうか・範囲は、画面モデルの Validate() が決める)", p.rel(path), line)
                 if idd_ctrls is None or is_standard(cid):
                     if idd_ctrls is None and idd is None:
                         handled.discard((path, line))      # ダイアログが分からない: UI003 に任せる
@@ -1110,6 +1128,9 @@ def check_mdi_frames(pr, codes, rcinfo):
 SCREEN_WRAPPERS = re.compile(r"\b(?:CWnd|CDialog|CDialogEx|CEdit|CButton|CComboBox|CListBox|CListCtrl|CTreeCtrl|CStatic|CSliderCtrl|"
                              r"CSpinButtonCtrl|CProgressCtrl|CTabCtrl|CView|CFormView|CScrollView|CDocument|CFrameWnd|CMDIFrameWnd|"
                              r"CMDIChildWnd|CPropertyPage|CPropertySheet|HWND|AfxMessageBox|AfxGetMainWnd)\b")
+# 画面モデルを使うダイアログの判定 (DLG011 / DLG012)。DDX_Text を CString で受ける型
+SCREEN_MODEL_USE = re.compile(r"\w*ScreenModel\w*")
+CSTRING_TYPES = {"CString", "CStringW", "CStringA", "CStringT"}
 SCREEN_MODEL_CLASS = re.compile(r"\b(?:class|struct)\s+\w*ScreenModel\w*")
 DIALOG_CLASS = re.compile(r"\bclass\s+\w+\s*:\s*(?:public\s+)?(?:CDialog|CDialogEx|CFormView|CPropertyPage)\b")
 REPO_REF = re.compile(r"\b[A-Z]\w*Repository(?:Interface)?\b")

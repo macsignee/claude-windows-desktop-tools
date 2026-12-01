@@ -429,6 +429,102 @@ for d, rc, ut in (("ui1", RC_UI, True), ("ui2", RC_UI, False), ("ui3", RC_UI_OK,
     w(d + "/App/App.cpp", "int main() { return 0; }\n")
     if ut:
         w(d + "/App.UITests/App.UITests.csproj", UITESTS)
+# ---- DLG011 / DLG012: 画面モデルを使うダイアログの DDV_* と、型付きのメンバーの DDX_Text (v2.119.0) ----
+RES_DDV = "#define IDD_ORDER 100\n#define IDD_GOOD 101\n#define IDD_LEGACY 102\n#define IDC_NAME 1001\n#define IDC_QTY 1002\n#define IDC_PRICE 1003\n#define IDC_CHK 1004\n"
+RC_DDV = '''#include "resource.h"
+#include "afxres.h"
+IDD_ORDER DIALOGEX 0, 0, 200, 100
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    EDITTEXT        IDC_NAME,10,10,80,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_QTY,10,30,50,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_PRICE,10,50,50,14,ES_AUTOHSCROLL
+    CONTROL         "c",IDC_CHK,"Button",BS_AUTOCHECKBOX,10,70,50,14
+    DEFPUSHBUTTON   "OK",IDOK,100,80,40,14
+END
+IDD_GOOD DIALOGEX 0, 0, 200, 100
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    EDITTEXT        IDC_NAME,10,10,80,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_QTY,10,30,50,14,ES_AUTOHSCROLL
+    CONTROL         "c",IDC_CHK,"Button",BS_AUTOCHECKBOX,10,70,50,14
+    DEFPUSHBUTTON   "OK",IDOK,100,80,40,14
+END
+IDD_LEGACY DIALOGEX 0, 0, 200, 100
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    EDITTEXT        IDC_NAME,10,10,80,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_QTY,10,30,50,14,ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK",IDOK,100,80,40,14
+END
+'''
+w("ddv/App/App.vcxproj", VCX % ("Application", ""))
+w("ddv/App/resource.h", RES_DDV)
+w("ddv/App/App.rc", RC_DDV, "utf-16")
+w("ddv/App/Dlgs.h", '''#pragma once
+class OrderScreenModelInterface;
+class OrderDlg : public CDialog
+{
+public:
+    OrderDlg(OrderScreenModelInterface& model, CWnd* pParent = nullptr);
+    enum { IDD = IDD_ORDER };
+    CString m_name;
+    unsigned int m_qty;
+    double m_price;
+    int m_check;
+    virtual void DoDataExchange(CDataExchange* pDX);
+private:
+    OrderScreenModelInterface& m_model;
+};
+class GoodDlg : public CDialog
+{
+public:
+    GoodDlg(OrderScreenModelInterface& model, CWnd* pParent = nullptr);
+    enum { IDD = IDD_GOOD };
+    CString m_name;
+    CString m_qty;
+    int m_check;
+    virtual void DoDataExchange(CDataExchange* pDX);
+private:
+    OrderScreenModelInterface& m_model;
+};
+class LegacyDlg : public CDialog
+{
+public:
+    enum { IDD = IDD_LEGACY };
+    CString m_name;
+    int m_qty;
+    virtual void DoDataExchange(CDataExchange* pDX);
+};
+''')
+w("ddv/App/Dlgs.cpp", '''#include "Dlgs.h"
+void OrderDlg::DoDataExchange(CDataExchange* pDX)
+{
+    CDialog::DoDataExchange(pDX);
+    DDX_Text(pDX, IDC_NAME, m_name);
+    DDV_MaxChars(pDX, m_name, 20);
+    DDX_Text(pDX, IDC_QTY, m_qty);
+    DDV_MinMaxUInt(pDX, m_qty, 1, 99);
+    DDX_Text(pDX, IDC_PRICE, m_price);
+    DDX_Check(pDX, IDC_CHK, m_check);
+}
+void GoodDlg::DoDataExchange(CDataExchange* pDX)
+{
+    CDialog::DoDataExchange(pDX);
+    DDX_Text(pDX, IDC_NAME, m_name);
+    DDX_Text(pDX, IDC_QTY, m_qty);
+    DDX_Check(pDX, IDC_CHK, m_check);
+    ExchangeModel(pDX);
+}
+void LegacyDlg::DoDataExchange(CDataExchange* pDX)
+{
+    CDialog::DoDataExchange(pDX);
+    DDX_Text(pDX, IDC_NAME, m_name);
+    DDV_MaxChars(pDX, m_name, 20);
+    DDX_Text(pDX, IDC_QTY, m_qty);
+    DDV_MinMaxInt(pDX, m_qty, 1, 99);
+}
+''')
 w("empty/readme.txt", "no mfc here\n")
 PYEOF
 
@@ -448,6 +544,17 @@ out="$(python3 -I "$S" "$T/ui2" --all --max-lines 100)"
 ok "UI004: not reported without a UITests project" "$([ "$(has "$out" ' UI004 ')" = 0 ] && echo 1 || echo 0)"
 out="$(python3 -I "$S" "$T/ui3" --all --max-lines 100)"
 ok "UI004: not reported when the controls have their own IDs" "$([ "$(has "$out" ' UI004 ')" = 0 ] && echo 1 || echo 0)"
+
+# ---- DLG011 / DLG012: 画面モデルを使うダイアログの DDV_* と、型付きのメンバーの DDX_Text ----
+out="$(python3 -I "$S" "$T/ddv" --all --max-lines 100)"
+ok "DLG011: DDV_MaxChars in a screen-model dialog (names the class and the macro)" "$(has "$out" 'warning DLG011 OrderDlg: DDV_MaxChars')"
+ok "DLG011: DDV_MinMaxUInt is reported too (one finding per DDV)" "$([ "$(grep -c ' DLG011 ' <<<"$out")" = 2 ] && echo 1 || echo 0)"
+ok "DLG012: DDX_Text with an unsigned int member in a screen-model dialog" "$(has "$out" 'warning DLG012 OrderDlg: DDX_Text(IDC_QTY, m_qty) のメンバーの型 int')"
+ok "DLG012: DDX_Text with a double member" "$(has "$out" 'DDX_Text(IDC_PRICE, m_price) のメンバーの型 double')"
+ok "DLG012: exactly 2 findings (CString members and DDX_Check with an int are fine)" "$([ "$(grep -c ' DLG012 ' <<<"$out")" = 2 ] && echo 1 || echo 0)"
+ok "DLG011/012: a screen-model dialog with CString DDX_Text and DDX_Check has no finding (GoodDlg)" "$([ "$(grep -c 'GoodDlg: DD[VX]_' <<<"$out")" = 0 ] && echo 1 || echo 0)"
+ok "DLG011/012: a dialog that does not use a screen model is not reported even with DDV_ and a typed DDX_Text (LegacyDlg)" "$([ "$(grep -c 'LegacyDlg: DD[VX]_' <<<"$out")" = 0 ] && echo 1 || echo 0)"
+ok "DLG011/012 are warnings (the exit code stays 0 without errors)" "$(python3 -I "$S" "$T/ddv" >/dev/null; [ $? = 0 ] && echo 1 || echo 0)"
 
 # ---- 問題だらけのプロジェクト: 各ルールが、検出される ----
 out="$(python3 -I "$S" "$T/bad" --all --max-lines 200 --json "$T/bad.json")"; rc=$?
