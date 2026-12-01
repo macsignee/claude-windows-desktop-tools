@@ -372,8 +372,8 @@ check "CLAUDE.md: MFC 拡張 DLL の説明 (AFX_EXT_CLASS、pch.h)" bash -c "gre
 check "XML として読める (slnx / vcxproj)" xml_ok "$D"
 rc_is 2 "メインが MFC でないとき (console) は、mfc-ext-dll を拒否する" python3 "$NEW" "$WORK/Q/ExtBad" --type console --layers logic --layer-kind mfc-ext-dll --tests none
 check "拒否したとき、何も書かない" bash -c "[ ! -e '$WORK/Q/ExtBad' ] || [ -z \"\$(ls -A '$WORK/Q/ExtBad' 2>/dev/null)\" ]"
-rc_is 0 "既定 (--layer-kind なし) の MFC の層は、通常の DLL のまま" python3 "$NEW" "$WORK/Q/MfcPlain" --type mfc --layers logic --tests none
-check "既定の層は、_AFXEXT なし" bash -c "! grep -q '_AFXEXT' '$WORK/Q/MfcPlain/LogicLayer/LogicLayer.vcxproj'"
+rc_is 0 "既定 (--layer-kind なし) の MFC の層は、MFC 拡張 DLL (v2.116.0。MFC 三層)" python3 "$NEW" "$WORK/Q/MfcPlain" --type mfc --layers logic --tests none
+check "既定の層は、_AFXEXT あり (MFC 拡張 DLL)" bash -c "grep -q '_AFXEXT' '$WORK/Q/MfcPlain/LogicLayer/LogicLayer.vcxproj'"
 
 echo "== 12. MFC 標準 DLL (--layer-kind mfc-std-dll)"
 D="$WORK/Q/MfcStd"; mkdir -p "$D"
@@ -397,6 +397,24 @@ D="$WORK/Q/MfcRules"; mkdir -p "$D"
 python3 "$NEW" "$D" --type mfc-dialog --layers none --tests none >/dev/null 2>&1
 check "MFC のメイン: CLAUDE.md が mfc-cpp.md を読むよう指示する" bash -c "grep -q 'rules/cpp-common.md' '$D/CLAUDE.md' && grep -q 'rules/mfc-cpp.md. も読んでから' '$D/CLAUDE.md' && ! grep -q 'MFC を使わない。MFC の規約' '$D/CLAUDE.md'"
 check "console + 標準 DLL の層: CLAUDE.md が mfc-cpp.md を読むよう指示する" bash -c "grep -q 'rules/mfc-cpp.md. も読んでから' '$WORK/Q/StdConsole/CLAUDE.md'"
+
+# ---- v2.116.0: メインが MFC のときの、層の既定の種類は、MFC 拡張 DLL (DLL-LAYOUT.md の MFC 三層の設計)。標準 DLL・通常の DLL は、明示して指定する
+for mt in mfc mfc-mdi mfc-dialog; do
+    D="$WORK/R/DK_${mt//-/_}"; mkdir -p "$D"
+    python3 "$NEW" "$D" --type $mt --layers logic,data --tests gtest --gtest vcpkg >/dev/null 2>&1
+    check "$mt (--layer-kind なし): 層の既定は MFC 拡張 DLL (_AFXEXT、UseOfMfc、_USRDLL なし。公開マクロのヘッダーは <名前>.h)" bash -c "for l in LogicLayer DataLayer; do v='$D/'\$l'/'\$l'.vcxproj'; grep -q '_AFXEXT' \$v && grep -q 'UseOfMfc' \$v && ! grep -q '_USRDLL' \$v && [ -f '$D/'\$l'/'\$l'.h' ] && [ ! -e '$D/'\$l'/'\$l'Api.h' ] || exit 1; done"
+    check "$mt (--layer-kind なし): CLAUDE.md は、層を MFC 拡張 DLL と書く" bash -c "grep -q 'MFC 拡張 DLL' '$D/CLAUDE.md'"
+done
+D="$WORK/R/DK_std"; mkdir -p "$D"
+python3 "$NEW" "$D" --type mfc-dialog --layers logic,data --tests gtest --gtest vcpkg --layer-kind mfc-std-dll >/dev/null 2>&1
+check "mfc-dialog + --layer-kind mfc-std-dll: 標準 DLL を、明示して指定できる (_USRDLL、_AFXEXT なし)" bash -c "v='$D/LogicLayer/LogicLayer.vcxproj'; grep -q '_USRDLL' \$v && ! grep -q '_AFXEXT' \$v && [ -f '$D/LogicLayer/LogicLayerApi.h' ]"
+D="$WORK/R/DK_dll"; mkdir -p "$D"
+python3 "$NEW" "$D" --type mfc-dialog --layers logic,data --tests gtest --gtest vcpkg --layer-kind dll >/dev/null 2>&1
+check "mfc-dialog + --layer-kind dll: 通常の DLL を、明示して指定できる (UseOfMfc なし)" bash -c "v='$D/LogicLayer/LogicLayer.vcxproj'; ! grep -q 'UseOfMfc' \$v && grep -q '_USRDLL' \$v && [ -f '$D/LogicLayer/LogicLayerApi.h' ]"
+D="$WORK/R/DK_console"; mkdir -p "$D"
+python3 "$NEW" "$D" --type console --layers logic,data --tests gtest --gtest vcpkg >/dev/null 2>&1
+check "console (MFC でないメイン): 層の既定は、通常の DLL のまま (UseOfMfc なし、<名前>Api.h)" bash -c "v='$D/LogicLayer/LogicLayer.vcxproj'; ! grep -q 'UseOfMfc' \$v && ! grep -q '_AFXEXT' \$v && [ -f '$D/LogicLayer/LogicLayerApi.h' ]"
+check "SKILL.md: --layer-kind の既定は、メインが MFC のとき mfc-ext-dll (MFC 三層)。標準 DLL・通常の DLL は、明示して指定する" bash -c "s='$REPO/skills/new-solution/SKILL.md'; grep -q 'メインが MFC のとき' \"\$s\" && grep -q '既定' \"\$s\" && grep -q 'MFC 三層' \"\$s\""
 
 echo
 if [ "$fail" -eq 0 ]; then echo "すべて OK"; else echo "失敗あり"; fi

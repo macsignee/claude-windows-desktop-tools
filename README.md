@@ -97,7 +97,7 @@ Skill の起動には、スラッシュで打つものと、依頼文から自�
     - `--tests`: `none` / `gtest` (C++) / `mstest` (.NET。層のライブラリごとに `<名前>.Tests`)。
     - `--platforms`: C++ のプラットフォーム。`x64` (既定。質問しない) / `x64,Win32` (ウィザードと同じ 4 構成) / `Win32`。.NET に指定すると、エラー。あとから足すのは `/add-project platform Win32`。
     - `--ui-tests`: `none` / `flaui` (`<アプリ名>.UITests`)。省略すると `none` (質問しない)。`flaui` は、明示したときだけ。あとから足すには、`/add-project ui-tests`。ビルド → テストの流れには、含めない。
-    - `--layer-kind`: C++ の層の種類。`dll` / `lib` / `mfc-lib` (MFC の静的ライブラリ) / `mfc-ext-dll` (MFC 拡張 DLL。メインが MFC のときだけ) / `mfc-std-dll` (MFC 標準 DLL。共有 MFC)。
+    - `--layer-kind`: C++ の層の種類。**既定は、メインが MFC のとき `mfc-ext-dll` (MFC 三層)、MFC でないとき `dll`** (標準 DLL・通常の DLL は、明示して指定する)。`dll` / `lib` / `mfc-lib` (MFC の静的ライブラリ) / `mfc-ext-dll` (MFC 拡張 DLL。メインが MFC のときだけ) / `mfc-std-dll` (MFC 標準 DLL。共有 MFC)。
     - `--gtest`: `auto` / `vcpkg` / `source` (C++。旧 NuGet 方式は廃止)。**vcpkg 方式 (既定) は、作成のあとに、`builtin-baseline` の固定と `gtest` の取得が要る** (`package_once.sh "$PWD" --timeout 1800 "vcpkg baseline" "vcpkg install"`。初回は数分)。`/new-solution` を通せば、続けて案内され、実行される。スクリプトを直接実行したときは、自分で実行する (しないと、ビルドが `requires a manifest with a specified baseline` で止まる)。
     - `--common` / `--common-dir`: 共通の MSBuild 設定 (`Directory.Build.props` / `.targets`) の置き方。`auto` (既定。外の正本の場所が決まれば参照型、なければコピー型) / `copy` / `reference`。外の正本は、別リポジトリ [`msbuild-common`](https://github.com/macsignee/msbuild-common)。場所は、環境変数 `MSBUILD_COMMON_DIR` (Windows 側。Visual Studio とウォッチャーが読む) か `--common-dir` (→ 「3-2」)。
     - `--check-git` / `--add-gitattributes`: Git の設定の点検と、最小の `.gitattributes` の追加 (→ 「2-8」)。

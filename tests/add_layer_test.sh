@@ -219,6 +219,19 @@ grep -q 'GTEST_MODE: vcpkg' "$WORK/out_legacy.txt" && grep -q '旧 NuGet 方式'
 check "旧方式の packages\\ は、そのまま (消さない・触らない)" bash -c "[ -f '$S6/packages/$ID.$VER/build/native/$ID.targets' ]"
 check "新しいテストは、packages.config を持たない" bash -c "[ ! -e '$S6/CoreLibTest/packages.config' ] && [ -f '$S6/CoreLibTest/main.cpp' ]"
 
+echo "== --kind の既定: メインが MFC (UseOfMfc の exe) のソリューションでは、拡張 DLL (v2.116.0)"
+SM="$WORK/slnmfc"; make_sln "$SM"
+sed -i 's#<PlatformToolset>v145</PlatformToolset>#<PlatformToolset>v145</PlatformToolset><UseOfMfc>Dynamic</UseOfMfc><ConfigurationType>Application</ConfigurationType>#' "$SM/ThreeLayerApp/ThreeLayerApp.vcxproj"
+python3 "$SCRIPT" "$SM" DefExt --tests none --gtest vcpkg >/dev/null 2>&1
+check "MFC のメイン + --kind なし: 拡張 DLL (_AFXEXT、<名前>.h)" bash -c "grep -q '_AFXEXT' '$SM/DefExt/DefExt.vcxproj' && ! grep -q '_USRDLL' '$SM/DefExt/DefExt.vcxproj' && [ -f '$SM/DefExt/DefExt.h' ]"
+python3 "$SCRIPT" "$SM" ExplicitStd --kind mfc-std-dll --tests none --gtest vcpkg >/dev/null 2>&1
+check "MFC のメイン + --kind mfc-std-dll: 標準 DLL を、明示して指定できる" bash -c "grep -q '_USRDLL' '$SM/ExplicitStd/ExplicitStd.vcxproj' && ! grep -q '_AFXEXT' '$SM/ExplicitStd/ExplicitStd.vcxproj'"
+python3 "$SCRIPT" "$SM" ExplicitDll --kind dll --tests none --gtest vcpkg >/dev/null 2>&1
+check "MFC のメイン + --kind dll: 通常の DLL を、明示して指定できる" bash -c "! grep -q 'UseOfMfc' '$SM/ExplicitDll/ExplicitDll.vcxproj' && [ -f '$SM/ExplicitDll/ExplicitDllApi.h' ]"
+SN="$WORK/slnplain"; make_sln "$SN"
+python3 "$SCRIPT" "$SN" DefPlain --tests none --gtest vcpkg >/dev/null 2>&1
+check "MFC でないメイン + --kind なし: 通常の DLL のまま" bash -c "! grep -q 'UseOfMfc' '$SN/DefPlain/DefPlain.vcxproj' && [ -f '$SN/DefPlain/DefPlainApi.h' ]"
+
 echo "== MFC 拡張 DLL (--kind mfc-ext-dll)"
 S7="$WORK/sln7"; make_sln "$S7"
 python3 "$SCRIPT" "$S7" ExtLogic --kind mfc-ext-dll --gtest vcpkg >"$WORK/out_ext.txt" 2>&1; rc=$?
