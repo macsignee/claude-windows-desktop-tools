@@ -52,6 +52,11 @@ for f in ('Observable.h','ScreenModelSupport.h'):
     sys.exit(0 if True else 1) if a==b else sys.exit(1)
 ")"
 ok "std: 画面モデルの単体テスト (9 件) と、ValidationError の properties / 通知 (変えた欄と、そこから決まる値。Clear は All) を確かめる" "$(yes_if bash -c "t='$D/LogicLayerTest/TestGreetingScreenModel.cpp'; [ \"\$(grep -c '^TEST(' \$t)\" = 9 ] && grep -q 'SetName_Changed_NotifiesTheFieldAndDerivedValues' \$t && grep -q 'Clear_NameSet_NotifiesAllOnce' \$t && grep -q 'GreetingProperty::Greeting' \$t && grep -q 'GreetingProperty::All' \$t && grep -q 'RemoveHandler' \$t")"
+# 購読の窓口 (AddHandler / RemoveHandler) は、小さなインターフェース Subscribable (C# の INotifyPropertyChanged に当たる。規約 cpp-common.md: 1 つの能力を表す小さなインターフェースは XXXable) に置く。
+# Observable が実装し、画面のインターフェースは Subscribable を継承する。画面モデルと Fake は、AddHandler / RemoveHandler の転送を書かない (v2.115.0)
+ok "std: Observable.h: Subscribable (純粋仮想の AddHandler / RemoveHandler) と、それを実装する Observable。C4250 (仮想継承の支配) を抑止する" "$(yes_if bash -c "o='$D/LogicLayer/Observable.h'; grep -q 'class Subscribable' \$o && grep -q 'class Observable : public virtual Subscribable' \$o && grep -q 'override' \$o && grep -q 'warning(disable : 4250)' \$o")"
+ok "std: 画面のインターフェースは Subscribable を (仮想) 継承し、AddHandler / RemoveHandler を、自分では宣言しない" "$(yes_if bash -c "i='$D/LogicLayer/GreetingScreenModelInterface.h'; grep -q 'class GreetingScreenModelInterface : public virtual Subscribable' \$i && ! grep -v '^ *//' \$i | grep -q 'AddHandler' && ! grep -v '^ *//' \$i | grep -q 'RemoveHandler'")"
+ok "std: 画面モデルは、Observable を public 継承し (具体型の model.AddHandler が、使える)、AddHandler / RemoveHandler の転送を書かない" "$(yes_if bash -c "m='$D/LogicLayer/GreetingScreenModel.h'; grep -q 'public GreetingScreenModelInterface, public Observable' \$m && ! grep -v '^ *//' \$m | grep -q 'AddHandler' && ! grep -v '^ *//' \$m | grep -q 'RemoveHandler'")"
 # 手引き (docs/SCREEN-MODEL-HOWTO.md) の形: 画面モデルは、変えた欄と、そこから決まる値を通知する (Update)。Clear は All を 1 回
 ok "std: 画面モデル: SetName は Update で、変えた欄 (Name) と、挨拶・クリアの可否・検査を通知し、Clear は All を 1 回通知する" "$(yes_if bash -c "m='$D/LogicLayer/GreetingScreenModel.h'; grep -q 'void Update(' \$m && grep -q 'GreetingProperty::Greeting' \$m && grep -q 'GreetingProperty::CanClear' \$m && grep -q 'GreetingProperty::IsValid' \$m && grep -q 'GreetingProperty::All' \$m")"
 # 手引きの形: ダイアログは、標準の DDX (CString。DDV は使わない)。入力欄の EN_CHANGE で UpdateData(TRUE) → SaveToModel、出力のコントロールだけを更新

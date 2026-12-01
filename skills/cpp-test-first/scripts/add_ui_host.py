@@ -147,6 +147,7 @@ def logic_info(sln_dir, sln_path, logic_arg):
 SM_INTERFACE_H = '''#pragma once
 #include <functional>
 #include <string>
+#include "Observable.h"
 #include "ScreenModelSupport.h"
 
 namespace @@SNS@@
@@ -163,14 +164,12 @@ namespace @@SNS@@
 
     // 挨拶の画面の、ダイアログから見た姿 (画面モデル)。MFC のウィンドウのクラス・HWND・リソース ID を、持ち込まない。
     // 画面モデルは、UI スレッドからだけ呼ぶ。
-    class GreetingScreenModelInterface
+    // 変更の通知の窓口 (AddHandler / RemoveHandler) は、Subscribable (Observable.h。C# の INotifyPropertyChanged に当たる) を継承して持つ。
+    // ダイアログは、OnInitDialog で AddHandler、OnDestroy で RemoveHandler する。画面モデルと Fake は、Observable を継承すれば、実装を書かなくてよい。
+    class GreetingScreenModelInterface : public virtual Subscribable
     {
     public:
         virtual ~GreetingScreenModelInterface() = default;
-
-        // 変更の通知。ダイアログは、OnInitDialog で AddHandler、OnDestroy で RemoveHandler する。
-        virtual int AddHandler(std::function<void(int)> handler) = 0;
-        virtual void RemoveHandler(int id) = 0;
 
         virtual std::wstring GetName() const = 0;
         virtual void SetName(const std::wstring& name) = 0;
@@ -216,19 +215,11 @@ SM_MODEL_H = '''#pragma once
 namespace @@SNS@@
 {
     // 挨拶の画面の振る舞い (画面モデル)。画面に依存しない (MFC の型を使わない) ので、単体テストで確かめる。状態は、ここだけが持つ。
-    class GreetingScreenModel : public GreetingScreenModelInterface, private Observable
+    // Observable を public 継承する: AddHandler / RemoveHandler は、Observable が実装する (転送を書かない)。
+    // public にするのは、具体型 (GreetingScreenModel model) の model.AddHandler が、使えるようにするため (単体テストなど)。
+    class GreetingScreenModel : public GreetingScreenModelInterface, public Observable
     {
     public:
-        int AddHandler(std::function<void(int)> handler) override
-        {
-            return Observable::AddHandler(std::move(handler));
-        }
-
-        void RemoveHandler(int id) override
-        {
-            Observable::RemoveHandler(id);
-        }
-
         std::wstring GetName() const override
         {
             return m_name;
@@ -786,7 +777,7 @@ def claude_md_section(ui, host, kind, logic):
     else:
         out += '- 拡張 DLL の画面は、ホスト (MFC の exe。`UseOfMfc=Dynamic`) のリソースの検索の列に入る。ホストの ID は、3000 より小さい値にする。\n'
     where = f'ロジック層 `{logic["name"]}`' if logic else f'UI DLL `{ui}`'
-    out += f'- **画面の状態と規則 (挨拶の文、入力の検査、クリアの有効・無効) は、画面モデル (`GreetingScreenModel`。**すべての画面で必須**) に置く。** {where} の `GreetingScreenModel.h` / `GreetingScreenModelInterface.h` / `GreetingMessages.h` (ヘッダーだけ。MFC の型を使わない)。ダイアログは、`GreetingScreenModelInterface&` を受け取り、状態を表示して操作を呼ぶだけ。入力は、標準の `DoDataExchange` (`DDX_Text`。`CString` のメンバー。**DDV と、型付きのメンバーの `DDX_Text` は使わない。** 検査は、画面モデルの `Validate()` の 1 か所) で読む。入力欄の `EN_CHANGE` で `UpdateData(TRUE)` → `SaveToModel()` し、出力のコントロール (挨拶・誤りの文章・クリアの有効・無効) だけを `RefreshOutputs` で更新する (違うときだけ書く)。入力欄は、画面モデルが自分で値を変えたとき (`Clear` など) だけ、`OnModelChanged` で書き戻す。通知は `Observable.h` (`AddHandler` / `RemoveHandler` / 複数の値を変える操作は最後に全体を 1 回)、誤りは `ScreenModelSupport.h` (`ValidationError`、`RepositoryException`)。文字列は `std::wstring` で、MFC 側の境界で `ScreenModelUi.h` の `ToCString` / `ToWString` が変換する (MBCS でも、ここだけで吸収する)。規則は、単体テスト (`TestGreetingScreenModel.cpp`) で確かめ、UI テストは、つながりと主要な操作だけを確かめる。詳細は、規約 `mfc-cpp.md`。\n'
+    out += f'- **画面の状態と規則 (挨拶の文、入力の検査、クリアの有効・無効) は、画面モデル (`GreetingScreenModel`。**すべての画面で必須**) に置く。** {where} の `GreetingScreenModel.h` / `GreetingScreenModelInterface.h` / `GreetingMessages.h` (ヘッダーだけ。MFC の型を使わない)。ダイアログは、`GreetingScreenModelInterface&` を受け取り、状態を表示して操作を呼ぶだけ。入力は、標準の `DoDataExchange` (`DDX_Text`。`CString` のメンバー。**DDV と、型付きのメンバーの `DDX_Text` は使わない。** 検査は、画面モデルの `Validate()` の 1 か所) で読む。入力欄の `EN_CHANGE` で `UpdateData(TRUE)` → `SaveToModel()` し、出力のコントロール (挨拶・誤りの文章・クリアの有効・無効) だけを `RefreshOutputs` で更新する (違うときだけ書く)。入力欄は、画面モデルが自分で値を変えたとき (`Clear` など) だけ、`OnModelChanged` で書き戻す。通知は `Observable.h` (窓口は `Subscribable` (`AddHandler` / `RemoveHandler`。画面のインターフェースが仮想継承し、画面モデルは `Observable` を public 継承して、転送を書かない)。複数の値を変える操作は最後に全体を 1 回)、誤りは `ScreenModelSupport.h` (`ValidationError`、`RepositoryException`)。文字列は `std::wstring` で、MFC 側の境界で `ScreenModelUi.h` の `ToCString` / `ToWString` が変換する (MBCS でも、ここだけで吸収する)。規則は、単体テスト (`TestGreetingScreenModel.cpp`) で確かめ、UI テストは、つながりと主要な操作だけを確かめる。詳細は、規約 `mfc-cpp.md`。\n'
     if not logic:
         out += '- ロジック層がないので、画面モデルは、UI DLL に置いてある。ロジック層を作ったら、ヘッダーを移して、単体テストを足す。\n'
     return out

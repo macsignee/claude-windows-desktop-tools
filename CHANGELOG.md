@@ -2,6 +2,18 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.115.0] 2026-12-01 (MFC の画面モデルの通知の窓口を、小さなインターフェース `Subscribable` に分けた。**生成物の変更**)
+
+- **きっかけ:** `ScreenModelMfc` の査読の指摘。画面モデル (`SampleScreenModel`) は `Observable` を private 継承して実装を持つのに、画面のインターフェース (`SampleScreenModelInterface`) に `AddHandler` / `RemoveHandler` を純粋仮想で書き、実装側 (Fake を含む) に、`Observable` への転送の 2 メソッドを強いていた。ダイアログは、画面のインターフェースだけを知って購読するので、窓口はインターフェースに必要 (C# の `IMainScreenModel : INotifyPropertyChanged` と同じ) だが、転送は、無駄だった。
+- **変えたこと:**
+  - `Observable.h` (共通ヘッダー): **`Subscribable`** (純粋仮想の `AddHandler` / `RemoveHandler` だけの、小さなインターフェース。C# の `INotifyPropertyChanged` に当たる。名前は、規約 `cpp-common.md` の「1 つの能力を表す小さなインターフェースは `XXXable`」に従った) を足し、`Observable` が、それを実装する (`Observable : public virtual Subscribable`)。仮想継承の支配による MSVC の警告 C4250 は、このヘッダーが抑止する。
+  - 画面のインターフェースのひな形 (`GreetingScreenModelInterface` / `SampleScreenModelInterface`): `AddHandler` / `RemoveHandler` の宣言をやめ、`: public virtual Subscribable` にした。
+  - 画面モデルのひな形: `Observable` を **public 継承** (`public XxxScreenModelInterface, public Observable`) にし、転送の 2 メソッドを削除した。public にするのは、具体型の `model.AddHandler` (単体テストなど) を使えるようにするため。
+  - 手引き (`docs/SCREEN-MODEL-HOWTO.md` の 4.1・4.2・4.8)・規約 (`rules/mfc-cpp.md`)・設計の記録 (`docs/UI-MODEL-GUIDE.md`)・生成される `CLAUDE.md` の説明を、新しい形に直した。
+- **契約の変更:** 新しく生成するダイアログ・画面モデルのひな形と、共通ヘッダー `Observable.h` の中身が変わる。ダイアログのコードは、変わらない (画面のインターフェース経由の `AddHandler` / `RemoveHandler` は、そのまま使える)。**すでに生成したソリューションは影響しない** (手で直さなくてよい)。
+- **確認:** `tests/add_ui_host_test.sh` (+3)、`tests/new_solution_test.sh` (+1) を先に書いて落ちることを確かめ、実装して通した。`mfc-check` (error 0 / warning 0) も、生成物に対して通る。**生成したコードのビルドは、この環境ではできていない。仮想継承と支配 (C4250 の抑止、public 継承の具体型での `model.AddHandler`) は、実機のビルドで確かめる必要がある。**
+- **配布:** `install.sh --skills-only` (`cpp-test-first`・`new-solution`)。
+
 ## [2.114.0] 2026-12-01 (C++ の名前空間の既定を、ソリューション名の PascalCase にした。**生成物の変更**)
 
 - **きっかけ:** 規約 (`rules/cpp-common.md`) は、名前空間を PascalCase と定めているのに、`/new-solution` と `add_layer.py` が、ソリューション名の大文字の頭文字を、小文字にして並べた名前空間 (`ScreenModelTplA` → `smta`) を、既定にしていた。さらに、`new-solution` の SKILL.md の手順が、「短い名前 (例: `tdd`) に変えるか確認する」と書いていたため、構成案の提案も、すべて小文字のものが、優先されていた。

@@ -601,7 +601,7 @@ public class OrderScreenModelTests
 
 MFC も、考え方は同じである。違いは、次の 3 つである。
 
-- **C++ には `INotifyPropertyChanged` がない**ので、通知の部品 (`Observable`) を使う。
+- **C++ には `INotifyPropertyChanged` がない**ので、通知の部品 (`Subscribable` と、その実装の `Observable`。どちらも `Observable.h`) を使う。
 - **MFC の型 (`CString`・`CDialog`) と画面モデルの型 (`std::wstring`) の境目を、はっきり分ける。**
 - **ダイアログの入力は、標準の `DoDataExchange` (DDX) を主軸にする。ただし、DDV は使わない** (4.3)。
 
@@ -616,7 +616,7 @@ MFC のダイアログと画面モデルの関係は、WinForms の `DataBinding
 | `OrderScreenModelInterface.h` | ロジック層 | 画面モデルのインターフェース (ダイアログが知るのは、これだけ) |
 | `OrderScreenModel.h` | ロジック層 | 画面モデルの本体 (ヘッダーだけ) |
 | `OrderMessages.h` | ロジック層 | 文章を作る 1 か所 |
-| `Observable.h`・`ScreenModelSupport.h` | ロジック層 | 通知の部品、検査の誤りの型 (`/new-solution` が配置する。MFC を使わない) |
+| `Observable.h`・`ScreenModelSupport.h` | ロジック層 | 通知の部品 (`Subscribable` と `Observable`)、検査の誤りの型 (`/new-solution` が配置する。MFC を使わない) |
 | `OrderDlg.h` / `.cpp` | アプリ (UI 側) | ダイアログ |
 | `ScreenModelUi.h` | アプリ (UI 側) | `CString` と `std::wstring` の変換 (`/new-solution` が配置する) |
 
@@ -630,13 +630,10 @@ struct Order { std::wstring productName; int unitPrice; int quantity; };   // �
 // 通知の識別 (変わった値)。誤りの対象の欄も、これで表す。All は、最初の表示のように、全部を映すとき
 enum class OrderProperty : int { ProductName, UnitPriceText, QuantityText, TotalText, IsValid, Ordered, All };
 
-class OrderScreenModelInterface
+class OrderScreenModelInterface : public virtual Subscribable   // 通知の窓口 (AddHandler / RemoveHandler)。C# の INotifyPropertyChanged に当たる
 {
 public:
     virtual ~OrderScreenModelInterface() = default;
-
-    virtual int  AddHandler(std::function<void(int)> handler) = 0;   // 変更の通知を受ける登録
-    virtual void RemoveHandler(int id) = 0;                          // 登録の解除
 
     virtual std::wstring GetProductName() const = 0;                 // 状態 (入力欄。利用者が打った文字列)
     virtual void SetProductName(const std::wstring& text) = 0;
@@ -654,18 +651,15 @@ public:
 };
 ```
 
-C# の `INotifyPropertyChanged` の代わりが、`AddHandler` / `RemoveHandler` である。通知は、C# と同じく、**変わった値ごとに、識別 (`OrderProperty`) を出す。** 4.3 のダイアログは、識別を見ず、「画面モデルが、自分で値を変えた」ことだけを知れば足りる (`OnModelChanged`)。`OrderProperty` の `ProductName` などは、`Validate()` が返す誤りに、対象の欄を持たせるために使う (4.3 の `ControlOf`)。`All` は、全部が変わったことを表す。C++ のインターフェースの名前は、`I` を付けず、`〜Interface` にする。
+C# の `INotifyPropertyChanged` の代わりが、`Subscribable` (`Observable.h`。`AddHandler` / `RemoveHandler` だけの、小さなインターフェース) である。画面のインターフェースは、これを**仮想継承**して、通知の窓口を持つ。ダイアログは、画面のインターフェースだけを知って、通知を購読できる。名前は、規約 (`rules/cpp-common.md`) の「1 つの能力を表す小さなインターフェースは `XXXable`」に従った。通知は、C# と同じく、**変わった値ごとに、識別 (`OrderProperty`) を出す。** 4.3 のダイアログは、識別を見ず、「画面モデルが、自分で値を変えた」ことだけを知れば足りる (`OnModelChanged`)。`OrderProperty` の `ProductName` などは、`Validate()` が返す誤りに、対象の欄を持たせるために使う (4.3 の `ControlOf`)。`All` は、全部が変わったことを表す。C++ のインターフェースの名前は、`I` を付けず、`〜Interface` にする。
 
 ### 4.2 実装
 
 ```cpp
-class OrderScreenModel : public OrderScreenModelInterface, private Observable
+class OrderScreenModel : public OrderScreenModelInterface, public Observable   // AddHandler / RemoveHandler は、Observable が実装する (転送を書かない)
 {
 public:
     static constexpr int MaxProductNameLength = 20;     // 画面 (入力欄の文字数の制限) からも使う
-
-    int AddHandler(std::function<void(int)> handler) override { return Observable::AddHandler(std::move(handler)); }
-    void RemoveHandler(int id) override { Observable::RemoveHandler(id); }
 
     // 入力欄: 値を入れ替える (Update)。欄が増えても、setter は 1 行
     std::wstring GetProductName() const override { return m_productName; }
@@ -1325,13 +1319,10 @@ TEST(OrderScreenModelTest, SetUnitPriceText_SameValue_DoesNotNotify)
 ```cpp
 enum class ZoomProperty : int { ZoomText, Zoom, IsValid, All };
 
-class ZoomScreenModelInterface
+class ZoomScreenModelInterface : public virtual Subscribable
 {
 public:
     virtual ~ZoomScreenModelInterface() = default;
-
-    virtual int  AddHandler(std::function<void(int)> handler) = 0;
-    virtual void RemoveHandler(int id) = 0;
 
     virtual std::wstring GetZoomText() const = 0;                // 状態 (入力欄。打った文字列そのもの)
     virtual void SetZoomText(const std::wstring& text) = 0;      // 正しければ、すぐ反映する (Zoom が変わる)
@@ -1344,15 +1335,12 @@ public:
     virtual bool CanReset() const = 0;                           // 実行可否 (100% 以外のとき)
 };
 
-class ZoomScreenModel : public ZoomScreenModelInterface, private Observable
+class ZoomScreenModel : public ZoomScreenModelInterface, public Observable
 {
 public:
     static constexpr int MinZoom = 25;
     static constexpr int MaxZoom = 400;
     static constexpr int DefaultZoom = 100;
-
-    int AddHandler(std::function<void(int)> handler) override { return Observable::AddHandler(std::move(handler)); }
-    void RemoveHandler(int id) override { Observable::RemoveHandler(id); }
 
     std::wstring GetZoomText() const override { return m_zoomText; }
     int GetZoom() const override { return m_zoom; }
