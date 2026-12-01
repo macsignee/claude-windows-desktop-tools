@@ -2,6 +2,14 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.119.2] 2026-12-01 (`DoDataExchange` に `Validate()` を入れる形を、MFC のソースと実機で確かめて、手引きに反映した。文書のみ)
+
+- **MFC のソースで確認 (VS 2022 の MSVC 14.44 と、VS 18 の 14.52 の `dlgdata.cpp`・`wincore.cpp`):** `CDataExchange::Fail()` は、`UpdateData(TRUE)` のとき、`PrepareEditCtrl` で決めた欄に `SetFocus` し、`EM_SETSEL(0, -1)` で全選択して、`CUserException` を投げる (`PrepareCtrl` だけだと、全選択はしない)。`CWnd::UpdateData` は、それを黙って受けて `FALSE` を返す (`Fail()` 自身は、メッセージボックスを出さない)。`UpdateData` の最中は、そのダイアログへのコントロール通知が配信されず、再入は ASSERT になる。`PrepareEditCtrl(0)`・`(-1)` は ASSERT、存在しない ID は例外。
+- **実機で確認 (ScreenModelMfc3 の注文ダイアログ。手引きのコードのとおりに変更し、確認後、元に戻した):** 範囲外 (数量 100)・21 文字 (商品名) で OK を押すと、閉じず、誤りの欄にフォーカスが移り、全選択された。メッセージボックスは出ない。誤りを直して OK を押すと閉じ、確定した注文がメインに出る。未入力の欄があるとき (誤りではない) は、`CanCommit()` が `false` で、`Fail()` は呼ばれず、閉じない。UI テスト 11 件 (既存 7 + 一時 4)・単体テスト 22 件が通った。
+- **見つかった点:** 逐次更新のハンドラ (`OnInputChanged`) が `UpdateData(TRUE)` を呼ぶと、`ExchangeModel` の `SaveToModel()` も走るので、ハンドラ側で続けて `SaveToModel()` を呼ぶと、打つたびに 2 回実行される (実害なし)。この形では、ハンドラは `SaveToModel()` を呼ばない。
+- **手引き 4.3・`rules/mfc-cpp.md`:** 「未確認」を、確認済みに直した。注意 4 点 (通知の配信停止と再入、`PrepareEditCtrl(0)`、`SaveToModel()` の二重実行、ASSERT・TRACE が未確認) を追加した。
+- **未確認 (残す):** VS の出力ウィンドウの ASSERT・TRACE (確認用セッションから見えない。デバッグ版を VS で実行して、目で見る)。**ひな形 (`SampleDlg`) への反映は、していない** (別の PR。ひな形は、いまの形で、実機確認済み)。
+
 ## [2.119.1] 2026-12-01 (MFC の検査 (`Validate()`) を行う場所の決定を、`main` に載せ直した。文書のみ)
 
 - **経緯:** 2026-11-30 の決定「検査を行う場所は、2 つある」(確定のときは `DoDataExchange` の中、逐次更新のときは各ハンドラ) のコミットが、`main` に入っていなかった (ブランチ `docs/validate-places` が、マージされないまま残っていた)。HANDOFF-2026-11-30・12-01 は、これを `main` にあるものとして参照していた。最新の `main` に載せ直した。
