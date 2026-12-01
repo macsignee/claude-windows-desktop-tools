@@ -2,6 +2,13 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.117.0] 2026-12-01 (`ui_guideline_check.py`: MFC の層と、テスト exe への誤検知を止めた)
+
+- **きっかけ:** v2.116.0 で、メインが MFC のソリューションの層が拡張 DLL (`UseOfMfc` あり) になった。`ui_guideline_check.py --all` が、層の DLL と GoogleTest の exe にも、マニフェストと DPI の検査を当て、`ScreenModelMfc3` で 8 件 (4 プロジェクト × `UIG-CTL100` + `UIG-DPI002`) の誤検知が出た。
+- **変えたこと:** `UIG-CTL100` (マニフェストの記述なし) と `UIG-DPI002` (DPI の宣言なし) を、**GUI の exe (`ConfigurationType` が `Application`。`*Test(s).vcxproj` を除く) だけ**に当てる。`UIG-CTL100U` (Unicode)・`UIG-CTL100V` (版の食い違い)・`UIG-CTL101` (DLL にダイアログ) は、従来どおり。
+- **テスト:** 層 (DLL)・テスト exe の誤検知なし、本物の GUI exe は従来どおり警告、を `tests/ui_guideline_check_test.sh` に追加。
+- **契約の変更:** なし (指摘が減るだけ)。
+
 ## [2.116.0] 2026-12-01 (メインが MFC のとき、層の既定の種類を、MFC 拡張 DLL にした。**生成物の変更**)
 
 - **きっかけ:** `ScreenModelMfc2` で、MFC のダイアログアプリに、ロジック層・データ層を作ったところ、層が**通常の DLL** (`_USRDLL`、`_AFXEXT` なし) になり、`LogicLayerApi.h` のように、`<名前>Api.h` が付いた。設計 (`cpp-test-first` の `DLL-LAYOUT.md` の MFC 三層) は、ロジック DLL・データ DLL を、**MFC 拡張 DLL** としているが、`--layer-kind` の既定が `dll` で、メインが MFC のときも、拡張 DLL は、明示したときだけ作られていた。v2.113.0 で変えた「拡張 DLL の公開ヘッダーは `<名前>.h`」も、拡張 DLL で作られなければ、効かなかった。
