@@ -620,7 +620,7 @@ MFC のダイアログと画面モデルの関係は、WinForms の `DataBinding
 | `OrderDlg.h` / `.cpp` | アプリ (UI 側) | ダイアログ |
 | `ScreenModelUi.h` | アプリ (UI 側) | `CString` と `std::wstring` の変換 (`/new-solution` が配置する) |
 
-ロジック層のヘッダーは、MFC の型 (ウィンドウのクラス、`HWND`、リソース ID) を使わない。だから、画面を作らない単体テスト (GoogleTest) で動く。`namespace md` は、ソリューション名から決まる名前空間である。
+ロジック層のヘッダーは、MFC の型 (ウィンドウのクラス、`HWND`、リソース ID) を使わない。だから、画面を作らない単体テスト (GoogleTest) で動く。コードの `md::` は、ソリューション名から決まる名前空間の**仮の名前**である。実際のコードでは、自分のソリューション名 (PascalCase) に読み替える (例: ソリューション `ScreenModelMfc3` なら `ScreenModelMfc3::OrderScreenModel`)。`/new-solution` が配置するひな形の名前空間と同じである。
 
 ### 4.1 インターフェース
 
@@ -654,6 +654,18 @@ public:
 C# の `INotifyPropertyChanged` の代わりが、`Subscribable` (`Observable.h`。`AddHandler` / `RemoveHandler` だけの、小さなインターフェース) である。画面のインターフェースは、これを**仮想継承**して、通知の窓口を持つ。ダイアログは、画面のインターフェースだけを知って、通知を購読できる。名前は、規約 (`rules/cpp-common.md`) の「1 つの能力を表す小さなインターフェースは `XXXable`」に従った。通知は、C# と同じく、**変わった値ごとに、識別 (`OrderProperty`) を出す。** 4.3 のダイアログは、識別を見ず、「画面モデルが、自分で値を変えた」ことだけを知れば足りる (`OnModelChanged`)。`OrderProperty` の `ProductName` などは、`Validate()` が返す誤りに、対象の欄を持たせるために使う (4.3 の `ControlOf`)。`All` は、全部が変わったことを表す。C++ のインターフェースの名前は、`I` を付けず、`〜Interface` にする。
 
 ### 4.2 実装
+
+`OrderScreenModel.h` の先頭の include は、次のとおり (使う標準ヘッダーを、書き落とさない)。
+
+```cpp
+#include <algorithm>      // 数字だけかの判定 (std::ranges::all_of)
+#include <cstdlib>        // std::stoi
+#include <optional>       // GetOrdered、数値の読み取り結果
+#include <string>
+#include "Observable.h"
+#include "OrderMessages.h"                  // 文章を作る関数 (<format> を使う)
+#include "OrderScreenModelInterface.h"
+```
 
 ```cpp
 class OrderScreenModel : public OrderScreenModelInterface, public Observable   // AddHandler / RemoveHandler は、Observable が実装する (転送を書かない)
@@ -789,10 +801,10 @@ OrderDlg::OrderDlg(md::OrderScreenModelInterface& model, CWnd* pParent)
 void OrderDlg::DoDataExchange(CDataExchange* pDX)
 {
     CDialog::DoDataExchange(pDX);
-    DDX_Text(pDX, IDC_PRODUCT_EDIT, m_productName);     // CString のメンバーで受ける (変換で失敗しない)
-    DDX_Text(pDX, IDC_UNITPRICE_EDIT, m_unitPrice);
-    DDX_Text(pDX, IDC_QUANTITY_EDIT, m_quantity);
-    DDX_Control(pDX, IDC_QUANTITY_SPIN, m_quantitySpin);
+    DDX_Text(pDX, IDC_ORDER_PRODUCT_EDIT, m_productName);     // CString のメンバーで受ける (変換で失敗しない)
+    DDX_Text(pDX, IDC_ORDER_UNITPRICE_EDIT, m_unitPrice);
+    DDX_Text(pDX, IDC_ORDER_QUANTITY_EDIT, m_quantity);
+    DDX_Control(pDX, IDC_ORDER_QUANTITY_SPIN, m_quantitySpin);
     // DDV_* は、書かない。検査は、画面モデルの Validate() が行う
 }
 
@@ -800,9 +812,9 @@ BOOL OrderDlg::OnInitDialog()
 {
     CDialog::OnInitDialog();                            // 中で UpdateData(FALSE) が走る (メンバーは、まだ空)
 
-    m_quantitySpin.SetBuddy(GetDlgItem(IDC_QUANTITY_EDIT));
+    m_quantitySpin.SetBuddy(GetDlgItem(IDC_ORDER_QUANTITY_EDIT));
     m_quantitySpin.SetRange32(1, 99);                   // クリックで動く幅。規則は、Validate() が決める
-    static_cast<CEdit*>(GetDlgItem(IDC_PRODUCT_EDIT))
+    static_cast<CEdit*>(GetDlgItem(IDC_ORDER_PRODUCT_EDIT))
         ->SetLimitText(md::OrderScreenModel::MaxProductNameLength);   // DDV_MaxChars の代わり。数は、画面モデルの定数
 
     m_handlerId = m_model.AddHandler([this](int) { OnModelChanged(); });   // 通知を受ける登録
@@ -859,7 +871,7 @@ void OrderDlg::OnModelChanged()
 // 出力のコントロール (小計・誤り・OK ボタン) だけを更新する。入力欄は、書かない。違うときだけ書く
 void OrderDlg::RefreshOutputs()
 {
-    ShowText(IDC_TOTAL_TEXT, m_model.GetTotalText());
+    ShowText(IDC_ORDER_TOTAL_TEXT, m_model.GetTotalText());
     ShowErrors();
     GetDlgItem(IDOK)->EnableWindow(m_model.CanCommit());   // 状態が変わらなければ、EnableWindow は、実質、何も起こさない
 }
@@ -897,9 +909,9 @@ int OrderDlg::ControlOf(const ValidationError& error) const
     if (error.properties.empty()) return 0;             // 画面全体の誤り
     switch (static_cast<md::OrderProperty>(error.properties.front()))
     {
-    case md::OrderProperty::ProductName:   return IDC_PRODUCT_EDIT;
-    case md::OrderProperty::UnitPriceText: return IDC_UNITPRICE_EDIT;
-    case md::OrderProperty::QuantityText:  return IDC_QUANTITY_EDIT;
+    case md::OrderProperty::ProductName:   return IDC_ORDER_PRODUCT_EDIT;
+    case md::OrderProperty::UnitPriceText: return IDC_ORDER_UNITPRICE_EDIT;
+    case md::OrderProperty::QuantityText:  return IDC_ORDER_QUANTITY_EDIT;
     default:                               return 0;
     }
 }
@@ -929,10 +941,26 @@ void OrderDlg::ShowText(int id, const std::wstring& value)
 
 BEGIN_MESSAGE_MAP(OrderDlg, CDialog)
     ON_WM_DESTROY()
-    ON_EN_CHANGE(IDC_PRODUCT_EDIT, &OrderDlg::OnInputChanged)     // 3 つの入力欄は、同じ意味 (入力) なので、同じハンドラー
-    ON_EN_CHANGE(IDC_UNITPRICE_EDIT, &OrderDlg::OnInputChanged)
-    ON_EN_CHANGE(IDC_QUANTITY_EDIT, &OrderDlg::OnInputChanged)
+    ON_WM_CTLCOLOR()                                                    // 誤りの文章を赤字にする (下の OnCtlColor)
+    ON_EN_CHANGE(IDC_ORDER_PRODUCT_EDIT, &OrderDlg::OnInputChanged)     // 3 つの入力欄は、同じ意味 (入力) なので、同じハンドラー
+    ON_EN_CHANGE(IDC_ORDER_UNITPRICE_EDIT, &OrderDlg::OnInputChanged)
+    ON_EN_CHANGE(IDC_ORDER_QUANTITY_EDIT, &OrderDlg::OnInputChanged)
 END_MESSAGE_MAP()
+```
+
+誤りの文章 (`IDC_ORDER_ERROR_TEXT`) を赤字にするのは、`OnCtlColor` である。ヘッダーには `afx_msg HBRUSH OnCtlColor(CDC* dc, CWnd* wnd, UINT ctlColor);` を宣言する。
+
+```cpp
+HBRUSH OrderDlg::OnCtlColor(CDC* dc, CWnd* wnd, UINT ctlColor)
+{
+    HBRUSH brush = CDialog::OnCtlColor(dc, wnd, ctlColor);
+    // 誤りの文章は、赤字にする (色だけに頼らない。文章そのものが、誤りを伝える)。
+    if (wnd->GetDlgCtrlID() == IDC_ORDER_ERROR_TEXT)
+    {
+        dc->SetTextColor(RGB(192, 0, 0));
+    }
+    return brush;
+}
 ```
 
 **実機で確かめて分かった注意点 (MFC)**
@@ -955,13 +983,13 @@ CAPTION "注文の入力"
 FONT 9, "MS Shell Dlg", 0, 0, 0x1
 BEGIN
     LTEXT           "商品名(&P):",IDC_STATIC,7,9,40,8
-    EDITTEXT        IDC_PRODUCT_EDIT,52,7,161,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_ORDER_PRODUCT_EDIT,52,7,161,14,ES_AUTOHSCROLL
     LTEXT           "単価(円)(&U):",IDC_STATIC,7,27,45,8
-    EDITTEXT        IDC_UNITPRICE_EDIT,56,25,56,14,ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_ORDER_UNITPRICE_EDIT,56,25,56,14,ES_AUTOHSCROLL | ES_NUMBER
     LTEXT           "数量(&Q):",IDC_STATIC,7,45,40,8
-    EDITTEXT        IDC_QUANTITY_EDIT,52,43,60,14,ES_AUTOHSCROLL | ES_NUMBER
-    CONTROL         "",IDC_QUANTITY_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS,112,43,11,14
-    LTEXT           "",IDC_TOTAL_TEXT,7,63,206,8
+    EDITTEXT        IDC_ORDER_QUANTITY_EDIT,52,43,60,14,ES_AUTOHSCROLL | ES_NUMBER
+    CONTROL         "",IDC_ORDER_QUANTITY_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS,112,43,11,14
+    LTEXT           "",IDC_ORDER_TOTAL_TEXT,7,63,206,8
     LTEXT           "",IDC_ORDER_ERROR_TEXT,7,75,206,16                         // 誤りの赤文字は、OnCtlColor で付ける
     DEFPUSHBUTTON   "OK",IDOK,109,97,50,14                                // 既定のボタン (UI-LAY-007)
     PUSHBUTTON      "キャンセル",IDCANCEL,163,97,50,14                    // OK と同じ大きさ・同じ上下の位置 (UI-LAY-006)
@@ -1098,12 +1126,40 @@ if (dlg.DoModal() == IDOK)
 
 ```
 // メインのダイアログの .rc (抜粋)。注文のグループは、標準ボタンの行より上に置く
-LTEXT           "注文:",IDC_STATIC,7,58,26,8
-LTEXT           "(注文なし)",IDC_ORDER_RESULT,36,58,102,8
-PUSHBUTTON      "注文入力(&O)...",IDC_ORDER_BUTTON,143,55,70,14      // 結果の表示と同じ行。幅は、文字列に合わせる (見積り 64 + 余裕)
+// IDD_SAMPLE_DIALOG DIALOGEX 0, 0, 240, 111   (/new-solution のサンプルの幅 240。高さは、注文の行の分だけ足す)
+LTEXT           "注文:",IDC_STATIC,7,62,26,8
+LTEXT           "(注文なし)",IDC_ORDER_RESULT,36,62,120,8
+PUSHBUTTON      "注文入力(&O)...",IDC_ORDER_BUTTON,163,60,70,14      // 結果の表示と同じ行 (ラベルの y=62 と、ボタンの y=60 で、文字の中心がそろう)。幅は、文字列に合わせる (見積り 64 + 余裕)
 // ...
-DEFPUSHBUTTON   "OK",IDOK,109,97,50,14                                // 標準ボタンの行には、OK とキャンセルだけを置く
-PUSHBUTTON      "キャンセル",IDCANCEL,163,97,50,14
+PUSHBUTTON      "クリア(&C)",IDC_CLEAR_BUTTON,7,90,50,14              // /new-solution のサンプルの「クリア」。標準ボタン (右端の OK・キャンセル) から、左端に離してある
+DEFPUSHBUTTON   "OK",IDOK,129,90,50,14                                // 標準ボタンの行は、右端の OK とキャンセル
+PUSHBUTTON      "キャンセル",IDCANCEL,183,90,50,14
+```
+
+確定した注文を `IDC_ORDER_RESULT` に出す文章は、ダイアログ側の関数で作る (画面モデルの `Order` を読むだけ。画面モデルには、書式を持たせない)。
+
+```cpp
+#include <format>
+
+namespace
+{
+    // 確定した注文を、IDC_ORDER_RESULT に表示する文章にする。
+    CString FormatOrderResult(const md::Order& order)
+    {
+        return ToCString(std::format(L"{} {} 円 × {} = {} 円",
+            order.productName, order.unitPrice, order.quantity, order.unitPrice * order.quantity));
+    }
+}
+
+// 「注文入力...」ボタンのハンドラー
+if (dlg.DoModal() == IDOK)
+{
+    if (const auto order = model.GetOrdered())
+    {
+        ShowText(IDC_ORDER_RESULT, FormatOrderResult(*order));
+    }
+}
+// キャンセルなら、何も確定しない (IDC_ORDER_RESULT は、変えない)
 ```
 
 ### 4.5 単体テスト
@@ -1528,6 +1584,7 @@ void ZoomDlg::RefreshOutputs()                          // 出力のコントロ
 
 BEGIN_MESSAGE_MAP(ZoomDlg, CDialog)
     ON_WM_DESTROY()
+    ON_WM_CTLCOLOR()                                    // 誤りの赤字 (OnCtlColor は 4.3 と同じ形。対象は IDC_ZOOM_ERROR_TEXT)
     ON_WM_HSCROLL()
     ON_EN_CHANGE(IDC_ZOOM_EDIT, &ZoomDlg::OnZoomEditChanged)
     ON_BN_CLICKED(IDC_ZOOM_RESET_BUTTON, &ZoomDlg::OnReset)
