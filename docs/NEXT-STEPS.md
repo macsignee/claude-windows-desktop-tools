@@ -62,7 +62,7 @@
 - **UI ガイドライン (v2.26.0〜v2.27.0) の、残り:**
   - **「既知の指摘」の質問を、指摘ごとにする** (`ui-test-first`)。運用して、不都合が出たときに行う。
   - **済み (v2.97.2):** `/new-solution` が作る `CLAUDE.md` (MFC・WPF・WinForms) に、`/ui-design-review` の案内を 1 行足した。
-  - **見た目に近い規則の、静的な検出:** UI-CTL-024 (パスワードの伏せ字) は、済み (v2.97.2。`UIG-CTL024`。コントロールの名前による推測)。**UI-KEY-003 (タブ停止) は、足していない** (WPF の `Focusable` / `IsTabStop`、WinForms の `TabStop` の組み合わせが多く、誤検出が増えやすい。必要になったとき)。
+  - **見た目に近い規則の、静的な検出:** UI-CTL-024 (パスワードの伏せ字) は、済み (v2.97.2。`UIG-CTL024`。コントロールの名前による推測)。**UI-KEY-003 (タブ停止) は、済み (v2.125.0。`UIG-KEY003`・`UIG-KEY003R`。ソースに明示した設定だけを見て、誤検出を避けた)。**
   - **ガイドラインの更新:** 新しい版が出たら、`skills/ui-design-review/references/UI-Design-Guidelines.md` を置き換え、`GUIDELINE_VERSION` (`ui_guideline_check.py`) を合わせる。規則 ID の対応は、テストが確かめる。
 
 ## 3. 完了したもの (要約。詳細は DESIGN と CHANGELOG)
