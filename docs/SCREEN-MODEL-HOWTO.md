@@ -930,6 +930,16 @@ void OrderDlg::ShowErrors()                             // 誤りの一覧を読
         errorText += ToCString(error.message);
     }
     ShowText(IDC_ORDER_ERROR_TEXT, ToWString(errorText));
+
+    // 誤りの欄は、誤りがないとき隠す (空の LTEXT は、UIA が、直前の兄弟 (小計) の文字を、Name として借りるため。
+    // 隠した欄は、UIA の木に出ない。ダイアログは固定配置なので、ほかのコントロールは動かない)。
+    CWnd* errorControl = GetDlgItem(IDC_ORDER_ERROR_TEXT);
+    const bool showError = !errorText.IsEmpty();
+    const bool shownNow = (errorControl->GetStyle() & WS_VISIBLE) != 0;   // 子の可視判定 (ウィンドウとして見えるか) は使わない (親が、まだ表示されていない OnInitDialog の間は、常に false)
+    if (shownNow != showError)
+    {
+        errorControl->ShowWindow(showError ? SW_SHOW : SW_HIDE);
+    }
 }
 
 std::wstring OrderDlg::TextOf(int id) const
@@ -1433,14 +1443,16 @@ TEST(OrderScreenModelTest, SetUnitPriceText_SameValue_DoesNotNotify)
 
 ```csharp
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int count);
+[DllImport("user32.dll")] private static extern IntPtr GetDlgItem(IntPtr hDlg, int id);
 [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 private const uint WM_CHAR = 0x0102;
 
-// 誤りの文章は、UIA の Name ではなく、実際のウィンドウの文字列で読む (下の注意 1)
+// 誤りの文章は、UIA の Name ではなく、実際のウィンドウの文字列で読む (下の注意 1)。
+// 誤りがないとき、欄は隠してある (UIA の木に出ない) ので、Find ではなく、Win32 の GetDlgItem で HWND を取る
 private string ErrorMessage(Window dialog)
 {
     var sb = new System.Text.StringBuilder(512);
-    GetWindowText(UiDialogs.Hwnd(Find(dialog, ErrorText)), sb, sb.Capacity);
+    GetWindowText(GetDlgItem(UiDialogs.Hwnd(dialog), int.Parse(ErrorText)), sb, sb.Capacity);   // ErrorText = "1012" (コントロール ID)
     return sb.ToString();
 }
 
@@ -1508,7 +1520,7 @@ public void Quantity_NonDigitChar_IsRejectedByEsNumber_NoMessageBox()
 同じ形で、**空にする** (数量を空にしても、誤りは出ず、OK が無効)、**範囲外** (数量 `0`・`100`、単価 `0`・`10000`。「数量は 1 から 99 の間で入力してください」)、**桁あふれ** (`99999999999`。アプリは落ちず、範囲外の誤り)、**スピンボタン** (`UiDialogs.SetNumeric(edit, 値, spin)`。増減したあと、500 ms 待って、値が変わり続けないこと) を書いた。実際の誤りの文面は、「単価は、半角の数字で入力してください」「数量は 1 から 99 の間で入力してください」「単価は 1 から 9999 の間で入力してください」。
 
 **書くときの注意 (実機で分かった):**
-1. **誤りの文章の `Name` は、使わない。** 空の `LTEXT` は、UIA (MSAA のプロキシ) が、直前の兄弟 (小計) の文字を `Name` として借りる。誤りが消えたことを `Name` で確かめると、「誤りの文章が消えない」と誤って失敗する (実際に起きた)。**`GetWindowText` で、実際のウィンドウの文字列を読む。**
+1. **誤りの文章の `Name` は、使わない。** 空の `LTEXT` は、UIA (MSAA のプロキシ) が、直前の兄弟 (小計) の文字を `Name` として借りる。誤りが消えたことを `Name` で確かめると、「誤りの文章が消えない」と誤って失敗する (実際に起きた)。**`GetWindowText` で、実際のウィンドウの文字列を読む。** この借りる現象は、**誤りの欄を、誤りがないとき隠す** (`RefreshOutputs` の `ShowWindow`。4.3) ことで、避けている。隠した欄は、UIA の木に出ないので、**テストは、`Find` ではなく、Win32 の `GetDlgItem` で `HWND` を取って読む** (`ErrorMessage`)。**試した 3 つの方法 (実機。2026-12-02、ScreenModelMfc3):** (1) 空のとき隠す → 借用が消える (採用)。(2) `IAccPropServices::SetHwndPropStr` で、名前を空に固定する → **効かない** (Win32 の Static の UIA プロキシは、`PROPID_ACC_NAME` の上書きを、反映しないと見られる。`oleacc.h` の GUID の実体 (`CLSID_AccPropServices` など) には、`INITGUID` を `pch.h` で立てると、ATL/MFC の GUID と衝突して、ビルドできない)。(3) 空のとき半角スペース 1 つを書く → 借用は消えるが、誤りがないのに文字が空でなくなり、「空であること」を確かめるテストが壊れる (不採用)。
 2. **MFC のスピンボタンは、`RangeValue` パターンを持たない。** `spin.Patterns.RangeValue.Pattern.SetValue(...)` は、`PatternNotSupportedException` になる。`UiDialogs.SetNumeric(edit, 値, spin)` を使う。
 3. **`UiDialogs.SetText` は、`WM_SETTEXT` で入れるので、`ES_NUMBER` を通らない。** 全角数字のような、打てない値を、入れられる (誤りの検査を確かめるのに、都合がよい)。`ES_NUMBER` が弾くことは、`WM_CHAR` を送って確かめる (3 本目)。
 4. **自動化していないもの (目視):** クリップボードからの貼り付け、IME での実際の全角入力のキー操作、打っている途中のカーソルの位置 (同じ文字を書き戻していないこと)。
