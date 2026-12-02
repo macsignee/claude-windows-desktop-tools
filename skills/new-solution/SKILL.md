@@ -38,7 +38,8 @@ disable-model-invocation: true
 引数 (`$ARGUMENTS`) で指定された項目は、質問しない。**省略した項目は、質問する。特に `--tests` は、省略されたら、必ず質問する (黙って既定にしない)。**
 
 ## .NET (`--type wpf` / `winforms` / `csharp-dll` のとき)
-**C++ とは別の経路** (GoogleTest・DLL・`.vcxproj` を使わない)。**先に `references/dotnet.md` を読む** (`csharp-test-first` の `add_project.py` を使う手順、`wpf-check` / `winforms-check` での確認、VS で `.slnx` を開く確認、層・テスト・画面モデルの扱い)。
+**C++ とは別の経路** (GoogleTest・DLL・`.vcxproj` を使わない)。**手順 3 の dry-run を実行する前に、`references/dotnet.md` を読む** (生成物の構成・名前空間・MVVM の基底・作るファイル・規約・追加の引数。了承の質問で、案を正確に示すため。**`--dry-run` の出力だけで進めない**)。
+- **守ること (読んでも読まなくても):** `msbuild-common` の場所 (`MSBUILD_COMMON_DIR`) は**質問しない**。NuGet の復元は**ウォッチャーのビルドが行う** (ホストが nuget.org に届くこと)。作成後のベースライン確認は **`build-test-loop` で `PASSED`** (テストなしなら `auto-build` で `SUCCESS`。GoogleTest の仕上げは**ない**)。**C++ 用の引数 (`--layer-kind` / `--gtest` / `--gtest-from` / `--toolset`、`--tests gtest`) は、エラー。**
 
 ## GoogleTest (`--tests gtest` のとき)
 **先に `references/gtest.md` を読む** (方式 `auto` / source / vcpkg の違い、要るもの、vcpkg の `builtin-baseline` は生成時に固定済み、迷ったら `auto`)。
@@ -75,7 +76,7 @@ disable-model-invocation: true
    - **矛盾する組み合わせ** (exe + `--layers none` + `--tests gtest`。**言語が混ざる指定は、含まない。手順 0 で止める**) は、その場で指摘して、どちらかを変えてもらう。
    - **言語が混ざる指定は、質問で直さず、** (WPF・WinForms に `--tests gtest` / `--layer-kind`、C++ に `--tests mstest`)、「混在は `/new-solution` では作らない。片方で作り、`/add-project` で、もう片方の層を足す」と伝えて、止める (`mstest` に変えるか聞くと、C++ の層が、黙って消える。ただし、C++ のメインに .NET の UI テスト (`--ui-tests flaui`) は、作れる)。
 2. **名前空間を決める** (層・DLL があるときだけ)。**既定は、フォルダ名の PascalCase** (規約 `cpp-common.md`: 名前空間は PascalCase。例: `MFCTDDTest` → `MFCTDDTest`、`my_app` → `MyApp`。C# のルート名前空間と、そろう)。長くて読みにくいときは、**短い名前を提案してよいが、それも PascalCase にする (例: `Tdd`)。すべて小文字の名前空間 (頭文字だけを並べたもの (例: `smta`) を含む) は、既定にも、提案にも、使わない。** 提案を示して、変えるか、確認する。変える場合は、`--namespace` で渡す。
-3. **案を示して、了承を得る (必ず止まる)。** 次の dry-run の出力を、要約して見せる。
+3. **案を示して、了承を得る (必ず止まる)。** **`--type` が `wpf` / `winforms` / `csharp-dll` なら、先に `references/dotnet.md` を読む。`--tests gtest` なら、先に `references/gtest.md`。** 次の dry-run の出力を、要約して見せる。
    ```bash
    python3 <このSkillのフォルダ>/scripts/new_solution.py "$PWD" --type <..> --layers <..> --tests <..> [--layer-kind <..>] [--gtest <..>] [--namespace <..>] [--spec <..>] --dry-run
    ```
