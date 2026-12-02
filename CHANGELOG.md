@@ -2,6 +2,11 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.123.1] 2026-12-02 (v2.122.0 のひな形を、実機で確認した結果を、手引きと引き継ぎに反映した。文書のみ)
+
+- **実機で確認 (MfcV5。`/new-solution --type mfc-dialog --layers data,logic --tests gtest --ui-tests flaui`):** ビルド警告 0、単体テスト 11 件、UI テスト 5 件、`mfc-check`・`ui_guideline_check.py --all` が 0 件。一時の UI テスト 3 本 (Win32 の `WS_VISIBLE`・`GetWindowText` で確認。確認後に削除): 起動直後は、誤りの欄 (`1004`) が UIA の木に出ず、`WS_VISIBLE` なし、文字列は空。21 文字で、`WS_VISIBLE` あり、文章が「名前は 20 文字以内で入力してください」(UIA の `Find` でも見つかる)。直すと、`WS_VISIBLE` なしに戻る。出入りの前後で、名前の欄・挨拶・クリア・OK・キャンセルの位置 (`BoundingRectangle`) が変わらない。挨拶 (`1002`) の `Name` は、誤りの文章にすり替わらない。`InvalidName` (起動時から誤りがある) では、起動直後から `WS_VISIBLE` (`IsWindowVisible` でなく `WS_VISIBLE` で判定したことの確認)。目視 OK、VS の出力ウィンドウに ASSERT・警告なし。
+- **手引き:** 確認状況の表のひな形の行に、v2.122.0 の確認結果を追記。**引き継ぎ:** #343 を追加し、残作業の 1 番 (空の `LTEXT` の `Name` の借用) を済みに。
+
 ## [2.123.0] 2026-12-02 (vcpkg の `builtin-baseline` を、生成時に固定する。`vcpkg baseline` の偽の失敗で、調べものをしない。**生成物の変更**)
 
 - **きっかけ:** C++ の gtest (vcpkg 方式) のソリューションを作るたびに、`package_once.sh "vcpkg baseline"` が `FAILED` に見えた (「this vcpkg instance requires a manifest with a specified baseline in order to interact with ports」)。実際は、vcpkg が `builtin-baseline` を `vcpkg.json` に書いたあと、古いマニフェストを読み直してエラーにし、終了コード 1 で終わる偽の失敗で、確認用セッションが、スクリプトや `SKILL.md` を読んで調べ、「baseline は設定済み」と気づくまでに、トークンを使っていた (1 回の復旧で、出力が約 9,500 トークン)。
