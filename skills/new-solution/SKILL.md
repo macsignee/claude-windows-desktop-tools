@@ -25,7 +25,7 @@ disable-model-invocation: true
 | 層 | `--layers` | `none` / `logic` / `data` / `logic,data` (既定の名前: `LogicLayer` / `DataLayer`)。**`wpf` のときは、`viewmodel` (既定の名前 `ViewModels`) も、組み合わせられる** (例: `data,logic,viewmodel`)。名前は、`logic:OrderLogic,data:OrderData` のように指定できる。**`wpf` は、`SampleApp.Domain` のように、`.` を含む名前もよい** (規約 3.2 の `Presentation` / `Application` / `Domain` / `Infrastructure`。`wpf-check` が、標準の依存で検査する) |
 | 層の種類 | `--layer-kind` | **既定は、メインが MFC (`mfc`・`mfc-mdi`・`mfc-dialog`。MFC 三層) のとき `mfc-ext-dll` (MFC 拡張 DLL)、MFC でないメインのとき `dll` (通常の DLL)** (v2.116.0。`cpp-test-first` の `DLL-LAYOUT.md` の MFC 三層の設計)。標準 DLL (`mfc-std-dll`) や通常の DLL (`dll`) にしたいときは、**明示して指定する**。`dll` (通常の DLL) / `lib` (静的ライブラリ。公開マクロなし) / `mfc-lib` (**MFC の静的ライブラリ**。`StaticLibrary`、共有 MFC (`UseOfMfc=Dynamic`)、`pch.h`。公開マクロ・`dllmain` なし。**メインが MFC のときだけ**。使う側の MFC の exe・MFC 標準 DLL・テスト exe も `UseOfMfc=Dynamic`) / `mfc-ext-dll` (MFC 拡張 DLL。MFC の型・シリアライズを持ち込む層。**メインが MFC のときだけ**) / `mfc-std-dll` (MFC 標準 DLL。共有 MFC。`CWinApp` 派生の `theApp`、エクスポート関数の先頭に `AFX_MANAGE_STATE`。**メインは何でもよい**。どちらも `cpp-test-first` の `DLL-LAYOUT.md`)。全部の層に、同じ種類 |
 | テスト | `--tests` | `none` / `gtest` (C++: 作った各 DLL / ライブラリに、`<名前>Test` と GoogleTest) / **`mstest` (WPF: 作った各クラスライブラリに、`<名前>.Tests` と MSTest)** |
-| GoogleTest の入れ方 | `--gtest` | `auto` (既定。**vcpkg**) / `vcpkg` / `source` (旧 NuGet 方式 (`nuget`) は、v2.31.0 で廃止) (下の「GoogleTest」) |
+| GoogleTest の入れ方 | `--gtest` | `auto` (既定。**vcpkg**) / `vcpkg` / `source` (旧 NuGet 方式 (`nuget`) は、v2.31.0 で廃止) (下の「GoogleTest」の節 → `references/gtest.md`) |
 | UI テスト | `--ui-tests` | `none` (既定) / **`flaui` (WPF / WinForms と、MFC などの C++ の GUI アプリ: `<アプリ名>.UITests` (MSTest + FlaUI) を足す)**。画面を、自動で操作して確かめたいときだけ。**ビルド → テストの流れには、含めず、ユーザーが求めたときだけ、別に実行する** (ウォッチャーの `trigger_uitest.flag`、`build-test-loop` の `uitest_once.sh`。画面をプロンプトで作りながら、UI テストを先に書いて繰り返すときは、`/ui-test-first`)。通常のテストには、含まれない。作成と同時に指定でき、**すでにあるソリューションに、後付けもできる** (`--ui-tests flaui` だけを指定)。書き方は、`build-test-loop` の `references/ui-tests.md` |
 | プラットフォーム | `--platforms` | **C++ のときだけ。** `x64` (**既定。質問しない**) / `x64,Win32` (ウィザードと同じ 4 構成。`.slnx` は x64 と x86) / `Win32` (x86 は別名)。**.NET に指定すると、エラー。** Win32 でビルドするには、ウォッチャーを `run_watcher.cmd <フォルダ> "" Win32` で起動する (引数なしは x64)。**あとから足すのは、`/add-project platform Win32`** (すでにあるソリューション用)。層・テストを、あとから足すときは、そのソリューションのプラットフォームに、そろう |
 
@@ -37,40 +37,11 @@ disable-model-invocation: true
 
 引数 (`$ARGUMENTS`) で指定された項目は、質問しない。**省略した項目は、質問する。特に `--tests` は、省略されたら、必ず質問する (黙って既定にしない)。**
 
-## WPF (`--type wpf` のとき)
-
-**C++ とは別の経路** (GoogleTest も、DLL も、`.vcxproj` も、使わない)。生成は、`csharp-test-first` Skill の `add_project.py` を、読み込んで行う (両方とも、配布されていること)。
-
-| 項目 | 内容 |
-|---|---|
-| 構成 | **View (WPF アプリ) → ViewModel → ロジック → データ。** メインが WPF アプリ (`<フォルダ名>`、`net10.0-windows`)、層が **WPF 非依存のクラスライブラリ** (`net10.0`)。`--layers` の組み合わせで、足す層を決める (`data` / `logic` / `viewmodel`)。`viewmodel` を作らないと、ViewModel は、**アプリの `ViewModels/` フォルダ**に入る (テストできない。テストしたいなら、`viewmodel` を作る) |
-| 層の依存 | データ ← ロジック ← ViewModel ← View。上の層は、すぐ下の層を参照する (アプリは、すべての層を参照する) |
-| テスト | `--tests mstest`: **層のライブラリごとに** `<名前>.Tests` (MSTest v3)。**View (アプリ) には、作らない。** 層がないと、テスト対象がないので、エラー (層を作るか、`--tests none`) |
-| 名前空間 | ルート = フォルダ名 (`--namespace` で変更)。層は `<ルート>.Data` / `.Logic` / `.ViewModels`、テストは `<名前空間>.Tests` |
-| MVVM の基底 | **自前の最小実装** (`ObservableObject` / `RelayCommand`。NuGet 不要)。**`ViewModelBase`** (検査の誤りを、`ErrorTexts[欄名]` と `ScreenErrorTexts` にする。XAML は `{Binding ErrorTexts[Name]}`) と `MainMessages` (文章を 1 か所) も付く。**推奨は、CommunityToolkit.Mvvm** (`add-package` で足して、置き換える。規約 `wpf-csharp.md` の 8)。Prism は、使うのは自由だが、推奨しない (`add-package` で入っても、`wpf-check` は、誤検出しない)。**案を示すときに、この行 (`--dry-run` の「MVVM の基底」) も、利用者に見せる** |
-| アプリの構成 | **WPF プログラミング規約 3.1 に合わせる:** `App.xaml(.cs)` / `Views/` / `ViewModels/` (`viewmodel` 層がないとき) / `Resources/Styles.xaml` (共通の余白・スタイル。`App.xaml` で結合)。**`DataContext` は、`App.xaml.cs` の `OnStartup` (composition root) で設定する** (`MainWindow` のコードビハインドには、書かない)。画面は `Grid` レイアウト (`Auto` / `*`、`MinWidth` / `MinHeight`)、バインディングは `Mode` を明示 |
-| サンプル | `MainWindow` (入力欄・表示・ボタン) と `MainViewModel` (`Name` / `Greeting` / `ClearCommand`)。`viewmodel` と `mstest` を作ると、`MainViewModelTests` (5 件) も付く。**サンプルは、消してよい** |
-| 作るファイル | `<名前>.slnx` (構成は書かない。アプリに `DefaultStartup="true"`)、各 `.csproj` (SDK 形式)、薄い `Directory.Build.props` / `Directory.Build.targets` (共通の設定は、外の正本 `msbuild-common` を読む。**質問はしない。** 場所は、環境変数 `MSBUILD_COMMON_DIR` (WSL 側のパス)。あれば**参照型** (薄いファイルだけ。コピーしない。`CLAUDE.md` に「- MSBuild 共通: <パス>」を書き、Windows 側の環境変数の設定を NOTE で示す)、なければ**コピー型** (`build\common\` に、配布用のコピーを置く)。`--common copy|reference`、`--common-dir <パス>` で指定もできる。`Nullable` などは、共通ファイルの `Dotnet.props`。C++ も同じ。すでに `Directory.Build.props` があれば、上書きしない)、`.editorconfig` (C# / XAML の書式。`.claude/rules/csharp-common.md` の「5 C# コーディング規約」と同じ)、`CLAUDE.md` / `.gitignore` / `.gitattributes` |
-| 規約 | ユーザー共通の `.claude/rules/csharp-common.md` (C# の共通部分。`.cs` を扱うときに、自動で読み込まれる) と、`wpf-csharp.md` (WPF 固有。`.xaml`、`ViewModels/` `Views/` の下、`*ViewModel*.cs`) / `winforms-csharp.md` (WinForms 固有。`*.Designer.cs`、`Forms/` の下) と `winforms-view-model.md` (画面モデル。`ScreenModels/`、`*ScreenModel*.cs`)。`install.sh` が配る (`install.sh --rules-only`) |
-| 追加の引数 | `--tfm` (既定 `net10.0`。例: `net8.0`)、`--mstest-version` / `--testsdk-version` (既定は、実在を確認した版。新しい版は、`add-package` の `nuget versions` で確認して指定) |
-| 使えない引数 | `--layer-kind` / `--gtest` / `--gtest-from` / `--toolset` (C++ 用。指定するとエラー)。`--tests gtest` もエラー |
-
-- **NuGet の復元は、ウォッチャーのビルド (`/restore`) が行う。** ホストが nuget.org に届く必要がある。MSTest の参照が、初回のビルドで、取得される。
-- 作成のあとの **ベースライン確認は、`build-test-loop` で `PASSED`** (テストなしなら、`auto-build` で `SUCCESS`)。GoogleTest の仕上げ (下の 5.) は、**ない**。
-- **`wpf-check` (WinForms は `winforms-check`) を実行して、指摘がないこと**を、確認してよい (生成物は、指摘が出ないように作ってある。出たら、生成の誤り)。
-- 最初に、Visual Studio で `.slnx` を開いて、問題がないか確認してもらうとよい (`DefaultStartup` で、アプリが、スタートアッププロジェクトになる。`.vs/` の個人の設定が、あれば、そちらが優先される)。
+## .NET (`--type wpf` / `winforms` / `csharp-dll` のとき)
+**C++ とは別の経路** (GoogleTest・DLL・`.vcxproj` を使わない)。**先に `references/dotnet.md` を読む** (`csharp-test-first` の `add_project.py` を使う手順、`wpf-check` / `winforms-check` での確認、VS で `.slnx` を開く確認、層・テスト・画面モデルの扱い)。
 
 ## GoogleTest (`--tests gtest` のとき)
-
-| 方式 | 内容 | 要るもの |
-|---|---|---|
-| **vcpkg (既定)** | `vcpkg.json` (ソリューション直下) に `gtest` を入れ、テスト exe に **`main.cpp`** (自前の `main()`) を置く。トリプレット `x64-windows-static-md`。`builtin-baseline` で版を固定。2 回目以降は、vcpkg のバイナリキャッシュで、ビルドなしで入る | **ウォッチャー (Windows 側) が、GitHub に届くこと** (初回のみ。取得は `package_once.sh`) |
-| **source** | **ソース** (`ThirdParty\googletest\`) を、ソリューション内の静的ライブラリ `gtest` としてビルド。vcpkg が使えないとき用 | **ウォッチャーが、GitHub に届くこと** |
-| ~~nuget (旧方式)~~ | **廃止 (v2.31.0)**。`--gtest nuget` / `--gtest-from` は、エラー (終了コード 2)。`packages\` に旧方式のテストがあるソリューションは、そのまま使える | — |
-
-- **`auto` (既定):** 既存の `gtest` プロジェクトがある → source / **それ以外 → vcpkg**。`packages\` に旧 NuGet 方式のテストがあっても、**新しいテストは vcpkg** (出力に、`NOTE: … 旧 NuGet 方式 …` が出る。既存のテストは、そのまま動く)。
-- **vcpkg 方式の違い (source との):** 出力の「Running main() from ...」の行が出ない (自前の `main()`)。`gtestd.lib` ではなく、構成ごとのフォルダの `gtest.lib`。GoogleTest は C++17 以上が必要 (生成するプロジェクトは C++20)。要約 (`PASSED` / `FAILED` の形) は、変わらない。
-- 方式は、ユーザーが指定してもよい。迷っていたら、`auto` で進める (案の提示で、どちらになるかを、見せる)。
+**先に `references/gtest.md` を読む** (方式 `auto` / source / vcpkg の違い、要るもの、vcpkg の `builtin-baseline` は生成時に固定済み、迷ったら `auto`)。
 
 ## 前提
 - **カレントが、対象のフォルダ。** このコマンドは、カレントにしか書き込まない (サンドボックスの制限。フォルダを作るのは、Claude Code を起動する前に、ユーザーが行う)。
@@ -145,48 +116,10 @@ disable-model-invocation: true
    - **メインが exe のとき:** `.slnx` の `DefaultStartup="true"` を、メインに付けてある (最初に開くとき、メインが、スタートアッププロジェクトになる)。**ただし、`.vs/` の個人の設定 (`.suo`) が優先される。** 実行 (F5) で、「有効な Win32 アプリケーションではありません」が出たら、DLL が選ばれているので、メインを、右クリックの「スタートアップ プロジェクトに設定」で選び直す、と添える。
 
 ## B. テストの後付け (`--tests gtest` (C++) / `--tests mstest` (.NET)、すでにソリューションがある)
-
-**.NET (WPF) のソリューションは、`--tests mstest`** (C++ の `gtest` は、エラー)。テストのない**クラスライブラリ**に、`<名前>.Tests` を足す (アプリ (View) には、足さない。名前空間と TFM は、既存の `.csproj` から読む)。dry-run で一覧を見せて、了承を得てから実行し、`build-test-loop` で `PASSED` を確認する。`CLAUDE.md` の `テスト:` は、`あり (MSTest)` に更新される。以下の 1.〜4. は、C++ の場合の説明 (GoogleTest の手順は、MSTest には、ない)。
-
-1. **何が足されるかを、確認する:** dry-run で、テストのない DLL (層 / メイン DLL) の一覧と、作るファイル、GoogleTest の方式を、見せて、了承を得る。
-   ```bash
-   python3 <このSkillのフォルダ>/scripts/new_solution.py "$PWD" --tests gtest [--gtest <..>] --dry-run
-   ```
-   - テストを足せる DLL がない場合 (層がない、すべての DLL にテストがある) は、止まる。メインが exe で層がないなら、先に、層を作る (`/add-feature` の計画に含めるか、`cpp-test-first` の `add_layer.py`)。
-2. **実行する** (`--dry-run` を外す)。既存の DLL の名前空間・参照は、スクリプトが、ファイルから読み取る。
-3. **A の 5. と 6. と同じ** (GoogleTest の仕上げ、ベースラインの確認)。**`build-test-loop` で、`PASSED`。**
-4. `CLAUDE.md` の `テスト:` の行が、`あり (GoogleTest)` に更新されたことを報告する。以降、`/add-feature` は、テスト先行で進む。
+モードの判定で B になったら、**先に `references/add-tests.md` を読んで**、その手順で進める。
 
 ## C. 改行コードの規則 (`.gitattributes`) の確認と追加 (すでにあるプロジェクト)
-
-**提案だけ。作るのは、ユーザーの了承を得てから。** 既存のリポジトリに足すと、保存が CRLF のファイルが、一斉に「変更あり」に見える (`git add --renormalize .` と、1 回のコミットが要る) ため。
-
-1. **読み取りだけで、確認する:**
-   ```bash
-   python3 <このSkillのフォルダ>/scripts/new_solution.py "$PWD" --check-git
-   ```
-   1 行目の状態で、分かれる。
-
-   | 状態 | 意味 | 次の行動 |
-   |---|---|---|
-   | `ok` | 規則がある | 何もしない |
-   | `propose` | 規則がなく、CRLF のファイルがある | **提案する** (下の 2.) |
-   | `lf-only` | 規則はないが、CRLF のファイルがない | 提案しない |
-   | `declined` | `CLAUDE.md` に「- 改行コードの提案: 見送り」がある | 提案しない |
-   | `not-a-repo` | git のリポジトリではない | 提案しない |
-   | `unknown` | git の確認に失敗 (safe.directory の警告など) | 内容を報告するだけ。提案しない |
-
-2. **`propose` のとき: 短く提案する (1 回だけ。作業を止めない)。** 件数、提案する最小版 (出力のとおり)、導入の手順を示して、選んでもらう:
-   - **追加する:** `--add-gitattributes` で作る。**git の操作 (ステージ・コミット) は、しない。** ユーザーに、`git add --renormalize .` → `git status` で、改行だけの変更であることを確認 → 1 回コミット、を依頼する。
-     それまでは、`git diff` に、改行だけの差分が、大量に出ることを、伝える。
-     ```bash
-     python3 <このSkillのフォルダ>/scripts/new_solution.py "$PWD" --add-gitattributes
-     ```
-   - **今回は見送る:** 何もしない (次回、また提案してよい)。
-   - **今後も見送る:** `CLAUDE.md` に、`- 改行コードの提案: 見送り` の 1 行を足す (`## このソリューションの設定` の節の末尾)。以降、`declined` になり、提案しない。
-3. 提案は、**作業の邪魔をしない**。選んでもらったあと、元の作業 (`/add-feature` など) に戻る。
-
-この確認は、`/add-feature` の最初の読み取り確認でも、行われる。
+**提案だけ。作るのは、ユーザーの了承を得てから。** 既存のリポジトリの改行コードを確かめるときは、**先に `references/gitattributes.md` を読む**。
 
 ## 設定の記録
 作成時に、`CLAUDE.md` に、次の 3 行が書かれる。**`claude-spec-workflow` の `/brainstorm` / `/add-feature` / `/update-from-ideas` が、これを読んで、動きを切り替える。**
