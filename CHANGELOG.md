@@ -2,6 +2,12 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.3] 2026-12-02 (`new-solution` の `SKILL.md` を、小さくした。動作は変えない。文書のみ)
+
+- **`SKILL.md` を 38,571 → 28,382 バイトにした (約 26% 減)。** 条件つきの 4 つの節を、`references/` に移し、`SKILL.md` には、読む合図と要点だけを残した: `.NET` (`wpf` / `winforms` / `csharp-dll`) → `references/dotnet.md`、GoogleTest の方式 → `references/gtest.md`、B. テストの後付け → `references/add-tests.md`、C. `.gitattributes` の確認 → `references/gitattributes.md`。A. 新規作成、前提、モードの判定、設定の記録、しないことは、そのまま。
+- テストの変更なし (関連テストは、すべて合格)。
+- 「`SKILL.md` のコンパクト化」の 3 本中の 2 本目 (残りは `vs-debug`)。
+
 ## [2.125.2] 2026-12-02 (`mfc-check` の `SKILL.md` を、小さくした。動作は変えない。文書のみ)
 
 - **`SKILL.md` を 25,540 → 11,167 バイトにした (約 56% 減)。** 検査の一覧の表 (約 15 KB) を、新しい `references/checks.md` に移した。`SKILL.md` には、コードの系統の索引と、「出力に出たコードの行だけ読む」(`grep "^| MAP005 " .../references/checks.md`) の案内を残した。実行・出力の読み方・ループのルール・編集の注意・誤検出と限界は、そのまま。
