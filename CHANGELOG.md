@@ -2,6 +2,13 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.0] 2026-12-02 (`ui_guideline_check` に `UIG-KEY003`・`UIG-KEY003R` を足した。契約の変更なし。R16)
+
+- **`UIG-KEY003` (warning。UI-KEY-003 の前半):** 装飾・表示専用の要素に、タブ停止を**明示して**設定していると報告する。WPF: `TextBlock`・`Label`・`Image`・`Rectangle`・`Ellipse`・`Path`・`Line`・`Separator` に `Focusable="True"` / `IsTabStop="True"` (`IsTextSelectionEnabled="True"` を除く)。WinForms: `Label`・`PictureBox`・`GroupBox` に `TabStop = true`。MFC: `LTEXT`・`CTEXT`・`RTEXT`・`ICON` に `WS_TABSTOP` (`NOT WS_TABSTOP` を除く)。
+- **`UIG-KEY003R` (warning。UI-KEY-003 の後半・UI-CTL-022):** 選択・コピーできる読取専用の値が、タブ停止から外されていると報告する。WPF: `IsReadOnly="True"` の `TextBox` に `Focusable="False"` / `IsTabStop="False"`。WinForms: `ReadOnly = true` の `TextBox`・`MaskedTextBox`・`RichTextBox` に `TabStop = false`。MFC: `ES_READONLY` の `EDITTEXT` に `NOT WS_TABSTOP`。
+- **誤検出を避けた作り:** 「誤検出が増えやすい」ので見送っていた件 (R16)。**ソースに明示した設定だけ**を見る (既定の挙動・`Setter`・テンプレート・バインディングの `IsReadOnly`・実行時の切り替えは、判定しない)。操作を持つ独自の要素 (`Border` など) は、対象の型に入れていない。タブ順 (UI-KEY-002) は、見ない。
+- テスト: `ui_guideline_check_test.sh` に 19 件 (136 → 155。WPF・WinForms・MFC の検出と、既定の設定・`NOT WS_TABSTOP`・非リテラルの `IsReadOnly` などの誤検出のなさ)。生成した各ひな形に、新しい指摘は出ない。`SKILL.md` の表と、限界の節を更新。`docs/NEXT-STEPS.md` を更新。
+
 ## [2.124.0] 2026-12-02 (`mfc-check` に `APP001` を足した。契約の変更なし。R13)
 
 - **`APP001` (warning):** `CWinApp` 派生クラスのあるプロジェクトで、`.rc` のメニュー・ツールバーにある `ID_FILE_NEW`・`ID_FILE_OPEN`・`ID_FILE_PRINT_SETUP`・`ID_APP_ABOUT` が、プロジェクト内のどのメッセージマップにも `ON_COMMAND` / `ON_COMMAND_EX` で結びつけられていないと報告する。`CWinApp` はこれらを割り当てないので、項目がグレーアウトする (v2.100.1 の SDI の「開く」の不具合の再発防止。`RES001` は標準 ID を接頭辞で「見つかった」扱いにするので見逃す)。結びつけはフレーム・ビューでもよい。`ID_APP_EXIT` など `CWinApp`・`CDocument`・`CView` が処理する ID は対象外。`CWinApp` 派生クラスのないプロジェクト (ライブラリ) は検査しない。

@@ -31,6 +31,8 @@ SKIP_DIRS = {
 # code: (規則 ID, 重大度, 一行の説明)。重大度: 必須の規則への指摘は warning、推奨は info (例外: UIG-CTL101)
 RULES = {
     "UIG-KEY006": ("UI-KEY-006", "warning", "アクセスキーが、同じ画面で重複している"),
+    "UIG-KEY003": ("UI-KEY-003", "warning", "装飾・表示専用の要素に、タブ停止を設定している (明示した設定だけを見る)"),
+    "UIG-KEY003R": ("UI-KEY-003", "warning", "選択・コピーできる読取専用の値が、タブ停止から外されている (UI-CTL-022。明示した設定だけを見る)"),
     "UIG-CTL091": ("UI-CTL-091", "warning", "破壊的な操作のボタンが、既定のボタンになっている"),
     "UIG-CTL024": ("UI-CTL-024", "warning", "パスワードなどの機密値の入力欄と思われるものが、伏せ字になっていない"),
     "UIG-LAY007": ("UI-LAY-007", "info", "既定のボタンが、1 つの画面に複数ある"),
@@ -206,6 +208,18 @@ def has_acc_name(n):
     return "AutomationProperties.Name" in n.attrs or "AutomationProperties.LabeledBy" in n.attrs
 
 
+# UI-KEY-003: 既定で、タブ停止にならない、表示専用の要素。これらに、明示してタブ停止を設定していたら指摘する
+DISPLAY_ONLY_TAGS = {"TextBlock", "Label", "Image", "Rectangle", "Ellipse", "Path", "Line", "Separator"}
+
+
+def is_true(v):
+    return v is not None and v.strip().lower() == "true"
+
+
+def is_false(v):
+    return v is not None and v.strip().lower() == "false"
+
+
 BUTTON_TAGS = {"Button", "ToggleButton", "RepeatButton"}
 INPUT_TAGS = {"TextBox", "PasswordBox", "ComboBox", "DatePicker"}
 CANVAS_CHILD_TAGS = {"Button", "TextBox", "ComboBox", "CheckBox", "RadioButton", "Label", "TextBlock",
@@ -262,6 +276,13 @@ def check_xaml(path, rel, loc):
             if not has_tooltip(n):
                 add("UIG-CTL003T", rel, n.line, "アイコンだけのボタン (%s) に、ToolTip がない" % (name_of(n) or lt),
                     "ToolTip を付ける (UI-CTL-003)")
+        if lt in DISPLAY_ONLY_TAGS and (is_true(n.attrs.get("Focusable")) or is_true(n.attrs.get("IsTabStop"))) \
+                and not is_true(n.attrs.get("IsTextSelectionEnabled")):
+            add("UIG-KEY003", rel, n.line, "表示専用の %s (%s) に、タブ停止 (Focusable / IsTabStop = True) を設定している" % (lt, name_of(n) or "x:Name なし"),
+                "タブ停止を外す。選択・コピーさせたい値は、読取専用の TextBox にする (UI-KEY-003)")
+        if lt == "TextBox" and is_true(n.attrs.get("IsReadOnly")) and (is_false(n.attrs.get("Focusable")) or is_false(n.attrs.get("IsTabStop"))):
+            add("UIG-KEY003R", rel, n.line, "読取専用の TextBox (%s) が、タブ停止から外されている (Focusable / IsTabStop = False)" % (name_of(n) or "x:Name なし"),
+                "選択・コピーできる読取専用の値には、タブ停止を設定する。コピーさせない値なら、TextBox でなく TextBlock にする (UI-KEY-003 / UI-CTL-022)")
         if lt == "TextBox" and SECRET_NAME.search(" ".join([name_of(n), n.attrs.get("AutomationProperties.Name", ""),
                                                            n.attrs.get("AutomationProperties.AutomationId", "")])):
             add("UIG-CTL024", rel, n.line, "パスワードの入力欄と思われる TextBox (%s) が、伏せ字になっていない" % (name_of(n) or "x:Name なし"),
@@ -412,6 +433,7 @@ def check_designer(path, rel):
     stats["designer"] += 1
     types, texts, images, accnames = {}, {}, {}, set()
     newline, masked = {}, set()          # 生成の行 (UIG-CTL024)、伏せ字にしているコントロール
+    tabstop, readonly = {}, set()        # TabStop の明示 (UIG-KEY003 / KEY003R)
     accept, accept_line = None, 0
     loc, size, noclip, results, parent, cell = {}, {}, set(), {}, {}, {}   # 配置の検査 (UI-LAY-006 / 005)
     cancel_var, client = None, (0, 0)
@@ -446,6 +468,12 @@ def check_designer(path, rel):
         m = re.search(r"^\s*(?:this\.)?(\w+)\.(?:UseSystemPasswordChar\s*=\s*true|PasswordChar\s*=\s*'(?!\\0))", line)
         if m:
             masked.add(m.group(1))
+        m = re.search(r"^\s*(?:this\.)?(\w+)\.TabStop\s*=\s*(true|false)\s*;", line)
+        if m:
+            tabstop[m.group(1)] = (m.group(2) == "true", i)
+        m = re.search(r"^\s*(?:this\.)?(\w+)\.ReadOnly\s*=\s*true\s*;", line)
+        if m:
+            readonly.add(m.group(1))
         m = re.search(r"^\s*(?:this\.)?(\w+)\.Text\s*=\s*\"((?:[^\"\\]|\\.)*)\"\s*;", line)
         if m:
             texts[m.group(1)] = (m.group(2), i)
@@ -480,6 +508,14 @@ def check_designer(path, rel):
         if t in ("TextBox", "MaskedTextBox") and SECRET_NAME.search(var) and var not in masked:
             add("UIG-CTL024", rel, newline.get(var, 0), "パスワードの入力欄と思われる %s (%s) が、伏せ字になっていない" % (t, var),
                 "UseSystemPasswordChar = true にする (UI-CTL-024)")
+    for var, (on, ln) in tabstop.items():
+        t = types.get(var, "")
+        if on and t in ("Label", "PictureBox", "GroupBox"):
+            add("UIG-KEY003", rel, ln, "表示専用の %s (%s) に、TabStop = true を設定している" % (t, var),
+                "TabStop を外す。選択・コピーさせたい値は、ReadOnly の TextBox にする (UI-KEY-003)")
+        if not on and t in ("TextBox", "MaskedTextBox", "RichTextBox") and var in readonly:
+            add("UIG-KEY003R", rel, ln, "読取専用の %s (%s) が、TabStop = false になっている" % (t, var),
+                "選択・コピーできる読取専用の値には、タブ停止を設定する (UI-KEY-003 / UI-CTL-022)")
     for var, ln in images.items():
         if types.get(var) in ("Button", "ToolStripButton") and not texts.get(var, ("", 0))[0].strip() and var not in accnames:
             add("UIG-CTL003", rel, ln, "アイコンだけのボタン (%s) に、AccessibleName がない" % var, "AccessibleName を付ける (UI-CTL-003)")
@@ -497,11 +533,12 @@ def check_rc(path, rel):
     dialogs = 0
     state, name, controls, edits = 0, "", [], []
     btns, dsize = [], (0, 0)
+    tabs = []                       # (種類, 説明, 行) のタブ停止の指摘候補 (UIG-KEY003 / KEY003R)
     for i, line in enumerate(text.split("\n"), 1):
         m = DLG_RE.match(line)
         if m and state == 0:
             state, name, controls, edits = 1, m.group(1), [], []
-            btns = []
+            btns, tabs = [], []
             ms = DLG_SIZE_RE.match(line)
             dsize = (int(ms.group(1)), int(ms.group(2))) if ms else (0, 0)
             continue
@@ -525,6 +562,13 @@ def check_rc(path, rel):
                 if SECRET_NAME.search(eid) and "ES_PASSWORD" not in style:
                     add("UIG-CTL024", rel, eln, "ダイアログ %s: パスワードの入力欄と思われる EDITTEXT (%s) に、ES_PASSWORD がない" % (name, eid),
                         "ES_PASSWORD スタイルを付ける (UI-CTL-024)")
+            for kind, what, ln in tabs:
+                if kind == "static":
+                    add("UIG-KEY003", rel, ln, "ダイアログ %s: 表示専用の %s に、WS_TABSTOP を設定している" % (name, what),
+                        "WS_TABSTOP を外す。選択・コピーさせたい値は、ES_READONLY の EDITTEXT にする (UI-KEY-003)")
+                else:
+                    add("UIG-KEY003R", rel, ln, "ダイアログ %s: 読取専用の EDITTEXT (%s) が、NOT WS_TABSTOP になっている" % (name, what),
+                        "選択・コピーできる読取専用の値には、タブ停止を設定する (UI-KEY-003 / UI-CTL-022)")
             for s, ln in defs:
                 if DESTRUCTIVE.search(s):
                     add("UIG-CTL091", rel, ln, "ダイアログ %s: 破壊的な操作と思われるボタン (%s) が、DEFPUSHBUTTON になっている" % (name, s),
@@ -549,6 +593,11 @@ def check_rc(path, rel):
             m = re.match(r"^\s*EDITTEXT\s+(\w+)\s*,(.*)$", line)
             if m:
                 edits.append((m.group(1), i, m.group(2)))
+                if "ES_READONLY" in m.group(2) and re.search(r"\bNOT\s+WS_TABSTOP\b", m.group(2)):
+                    tabs.append(("readonly", m.group(1), i))
+            m = re.match(r"^\s*(LTEXT|CTEXT|RTEXT|ICON)\b(.*)$", line)
+            if m and re.search(r"\bWS_TABSTOP\b", re.sub(r"\bNOT\s+WS_TABSTOP\b", "", m.group(2))):
+                tabs.append(("static", m.group(1), i))
     if dialogs:
         stats["rc"] += 1
     return dialogs

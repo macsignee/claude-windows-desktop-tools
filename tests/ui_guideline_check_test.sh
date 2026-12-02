@@ -409,6 +409,83 @@ END
 X
 absent p7 UIG-CTL024 "MFC: ES_PASSWORD is not flagged"
 ok "UIG-CTL024 is documented in SKILL.md" "$(grep -q 'UIG-CTL024' "$ROOT/skills/ui-design-review/SKILL.md" && echo 1 || echo 0)"
+# ---------------------------------------------------------------- UI-KEY-003: タブ停止 (v2.125.0。明示した設定だけを見る)
+wpf k1 <<'X'
+<TextBlock x:Name="Caption" Text="a" Focusable="True" /><Image x:Name="Logo" Source="a.png" IsTabStop="True" />
+X
+expect k1 UIG-KEY003 "WPF: a TextBlock with Focusable=True is flagged (a display-only element is a tab stop)"
+ok "WPF: UIG-KEY003 names both TextBlock and Image (2 findings)" "$([ "$(chk "$T/k1" | grep -c ' UIG-KEY003 ')" = 2 ] && echo 1 || echo 0)"
+wpf k2 <<'X'
+<TextBlock x:Name="Caption" Text="a" /><Label Content="b" Target="{Binding ElementName=N}" /><TextBox x:Name="N" AutomationProperties.Name="n" IsReadOnly="True" /><Image Source="a.png" Focusable="False" />
+X
+absent k2 UIG-KEY003 "WPF: default TextBlock / Label, a read-only TextBox that stays a tab stop, Focusable=False are not flagged"
+absent k2 UIG-KEY003R "WPF: a read-only TextBox that keeps the default tab stop is not flagged"
+wpf k3 <<'X'
+<TextBox x:Name="Out" AutomationProperties.Name="結果" IsReadOnly="True" Focusable="False" /><TextBox x:Name="Out2" AutomationProperties.Name="結果2" IsReadOnly="True" IsTabStop="False" />
+X
+expect k3 UIG-KEY003R "WPF: a read-only TextBox removed from the tab order is flagged (UI-CTL-022)"
+ok "WPF: UIG-KEY003R flags both Focusable=False and IsTabStop=False (2 findings)" "$([ "$(chk "$T/k3" | grep -c ' UIG-KEY003R ')" = 2 ] && echo 1 || echo 0)"
+wpf k4 <<'X'
+<TextBlock Text="a" Focusable="True" IsTextSelectionEnabled="True" /><TextBox AutomationProperties.Name="x" Focusable="False" IsReadOnly="{Binding Ro}" />
+X
+absent k4 UIG-KEY003 "WPF: a TextBlock with IsTextSelectionEnabled is not flagged"
+absent k4 UIG-KEY003R "WPF: a non-literal IsReadOnly is not judged"
+wf k5 <<'X'
+        TitleLabel = new Label();
+        TitleLabel.TabStop = true;
+        LogoPicture = new PictureBox();
+        LogoPicture.TabStop = true;
+        AutoScaleMode = AutoScaleMode.Font;
+X
+expect k5 UIG-KEY003 "WinForms: a Label / PictureBox with TabStop = true is flagged"
+ok "WinForms: UIG-KEY003 flags both (2 findings)" "$([ "$(chk "$T/k5" | grep -c ' UIG-KEY003 ')" = 2 ] && echo 1 || echo 0)"
+wf k6 <<'X'
+        TitleLabel = new Label();
+        ResultTextBox = new TextBox();
+        ResultTextBox.ReadOnly = true;
+        NameTextBox = new TextBox();
+        NameTextBox.TabStop = false;
+        AutoScaleMode = AutoScaleMode.Font;
+X
+absent k6 UIG-KEY003 "WinForms: a default Label is not flagged"
+absent k6 UIG-KEY003R "WinForms: a read-only TextBox with the default TabStop, and a non-read-only TextBox with TabStop=false, are not flagged"
+wf k7 <<'X'
+        ResultTextBox = new TextBox();
+        ResultTextBox.ReadOnly = true;
+        ResultTextBox.TabStop = false;
+        AutoScaleMode = AutoScaleMode.Font;
+X
+expect k7 UIG-KEY003R "WinForms: a read-only TextBox with TabStop = false is flagged"
+mfc k8 <<'X'
+IDD_K DIALOGEX 0, 0, 240, 100
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,129,79,50,14
+    LTEXT           "name",IDC_STATIC,7,9,30,8,SS_LEFT | WS_TABSTOP
+    ICON            IDR_MAINFRAME,IDC_STATIC,7,30,20,20,WS_TABSTOP
+END
+X
+expect k8 UIG-KEY003 "MFC: an LTEXT / ICON with WS_TABSTOP is flagged"
+ok "MFC: UIG-KEY003 flags both (2 findings)" "$([ "$(chk "$T/k8" | grep -c ' UIG-KEY003 ')" = 2 ] && echo 1 || echo 0)"
+mfc k9 <<'X'
+IDD_K DIALOGEX 0, 0, 240, 100
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,129,79,50,14
+    LTEXT           "name",IDC_STATIC,7,9,30,8
+    LTEXT           "name2",IDC_STATIC,7,30,30,8,SS_LEFT | NOT WS_TABSTOP
+    EDITTEXT        IDC_OUT_EDIT,40,7,193,14,ES_AUTOHSCROLL | ES_READONLY
+END
+X
+absent k9 UIG-KEY003 "MFC: LTEXT without WS_TABSTOP, or with NOT WS_TABSTOP, is not flagged"
+absent k9 UIG-KEY003R "MFC: a read-only EDITTEXT with the default tab stop is not flagged"
+mfc k10 <<'X'
+IDD_K DIALOGEX 0, 0, 240, 100
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,129,79,50,14
+    EDITTEXT        IDC_OUT_EDIT,40,7,193,14,ES_AUTOHSCROLL | ES_READONLY | NOT WS_TABSTOP
+END
+X
+expect k10 UIG-KEY003R "MFC: a read-only EDITTEXT with NOT WS_TABSTOP is flagged"
+ok "UIG-KEY003 / UIG-KEY003R are documented in SKILL.md" "$(grep -q 'UIG-KEY003R' "$ROOT/skills/ui-design-review/SKILL.md" && grep -q '| UIG-KEY003 |' "$ROOT/skills/ui-design-review/SKILL.md" && echo 1 || echo 0)"
 
 
 # ---------------------------------------------------------------- UI-LAY-006 (標準ボタンの並びと位置)・UI-LAY-005 (文字切れのおそれ) (v2.111.0。info。座標からの見積り)
