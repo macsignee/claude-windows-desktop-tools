@@ -2,6 +2,12 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.1] 2026-12-02 (`ui-test-first` の `SKILL.md` を、小さくした。動作は変えない。文書のみ)
+
+- **`SKILL.md` を 23,841 → 21,109 バイトにした (約 11% 減)。** 毎回は要らない、条件つきの手順を、新しい `references/tips.md` に移し、`SKILL.md` には、読む合図と要点だけを残した: 実行のコツ (制限時間・デスクトップ・フィルターの式・道具が足りないとき・MFC の ID の探し方)、案の比較 (画面が新規で定まらないとき)、失敗の扱い (`TEST_TIMEOUT` / `TIMEOUT` / `WATCHER_NOT_RUNNING` / `ENV_ERROR`)。ほかに、手順の言い回しを、意味を変えずに、短くした。
+- 手順 1〜4 の、毎回の流れと、テストが固定している文言は、そのまま。テストの上限を、24,000 → 22,000 バイトに下げた (R17 の書き足しの余裕は、約 900 バイト)。
+- `references/tips.md` は、`SKILL.md` と合わせて読む前提の文書。
+
 ## [2.125.0] 2026-12-02 (`ui_guideline_check` に `UIG-KEY003`・`UIG-KEY003R` を足した。契約の変更なし。R16)
 
 - **`UIG-KEY003` (warning。UI-KEY-003 の前半):** 装飾・表示専用の要素に、タブ停止を**明示して**設定していると報告する。WPF: `TextBlock`・`Label`・`Image`・`Rectangle`・`Ellipse`・`Path`・`Line`・`Separator` に `Focusable="True"` / `IsTabStop="True"` (`IsTextSelectionEnabled="True"` を除く)。WinForms: `Label`・`PictureBox`・`GroupBox` に `TabStop = true`。MFC: `LTEXT`・`CTEXT`・`RTEXT`・`ICON` に `WS_TABSTOP` (`NOT WS_TABSTOP` を除く)。
