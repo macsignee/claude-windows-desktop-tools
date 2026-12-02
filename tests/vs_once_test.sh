@@ -320,7 +320,7 @@ ok "vs-ide.ps1 (d): STOPPED: takes the place from the stack frame (FileName / Li
 ok "vs-ide.ps1: still has the UTF-8 BOM after the edit" "$([ "$(head -c 3 "$PS1")" = "$BOM" ] && echo 1 || echo 0)"
 
 # v2.105.1: 読めない変数 ((unavailable)) の型名が空 (`()`) になる点 (実機 2026-11-25、TEST-PLAN 2-67 の IM4 の観察)。型が空のときは、式から補い、それでも空なら、空の括弧を出さない
-ok "vs-ide.ps1 (v2.105.1): the type of a local comes from Get-VsTypeName (falls back to GetExpression of the name when e.Type is empty), and no empty () is printed" "$(grep -q 'function Get-VsTypeName' "$PS1" && grep -q 'Get-VsTypeName \$dte \$e' "$PS1" && sed -n '/function Get-VsTypeName/,/^}/p' "$PS1" | grep -q 'GetExpression' && ! grep -q '(\$(\$e.Type))' "$PS1" && echo 1 || echo 0)"
+ok "vs-ide.ps1 (v2.105.1): the type of a local comes from Get-VsTypeName (e.Type only; the GetExpression fallback was removed in v2.125.10 because it never gave a type for an unreadable variable), and no empty () is printed" "$(grep -q 'function Get-VsTypeName' "$PS1" && grep -q 'Get-VsTypeName \$dte \$e' "$PS1" && ! sed -n '/function Get-VsTypeName/,/^}/p' "$PS1" | grep -q 'GetExpression' && ! grep -q '(\$(\$e.Type))' "$PS1" && echo 1 || echo 0)"
 
 # v2.104.2: --debug --inspect で、起動が遅く、20 秒で break に届かなかったとき、inspect の前に、追加で待つ ((a)。実機 2026-11-24 に再現)
 ok "vs-ide.ps1 (a): inspect right after debug waits extra for break when the app is still running (VsInspectExtraWaitSec), only when debug was started in the same run" "$(grep -q 'VsInspectExtraWaitSec' "$PS1" && grep -q 'debugStarted' "$PS1" && [ "$(grep -c 'debugStarted' "$PS1")" -ge 3 ] && echo 1 || echo 0)"
