@@ -2,6 +2,14 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.10] 2026-12-02 (`vs-debug` の `Get-VsTypeName` から、効かなかった `GetExpression` の補完コードを取り除いた。ホスト側の変更。動作は変わらない)
+
+- **取り除いたもの:** `host-tools/lib/vs-ide.ps1` の `Get-VsTypeName` の、型が空のときに `GetExpression(<名前>)` で型を補う処理。v2.105.1 で足したが、**実機 (2026-11-25、TEST-PLAN 2-69) で、読めない変数 (最適化で消えた変数) の型は取れなかった** (`GetExpression(名前)` は、読めない変数の型を返さない)。効果がなく、変数ごとに VS への問い合わせが 1 回余分に増えるだけだった。
+- **変わらないもの:** 型が空のとき、空の `()` を出さない (`Format-VsTypeSuffix`)。読める変数の型 (`e.Type`) の表示。`--eval` と例外の `GetExpression` (別の用途) は、そのまま。
+- テスト: `vs_once_test.sh` の v2.105.1 の確認を、「`Get-VsTypeName` に `GetExpression` がない」に変えた。
+- **配布:** `install.sh --host-only` と `--skills-only`、**ウォッチャーの再起動が要る** (`HOST_VERSION` 2.125.10)。
+- 引き継ぎの「小さい整理」の 1 件 (`docs/HANDOFF-2026-11-26.md`)。
+
 ## [2.125.9] 2026-12-02 (`wpf-check`・`winforms-check` の `SKILL.md` を、小さくした。動作は変えない。文書のみ)
 
 - **`wpf-check` を 17,713 → 11,594 バイト、`winforms-check` を 12,956 → 9,012 バイトにした (それぞれ約 35%・約 30% 減)。** 検査の一覧の表を、`mfc-check` (v2.125.2) と同じ形で、それぞれの `references/checks.md` に移した。`SKILL.md` には、コードの系統の索引と、「出力に出たコードの行だけ読む」(`grep "^| BND001 " .../references/checks.md`) の案内を残した。実行・出力の読み方・ループのルール・編集の注意・誤検出と限界・規則との対応 (`references/rule-map.md`) は、そのまま。

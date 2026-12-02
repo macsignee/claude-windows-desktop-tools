@@ -252,14 +252,11 @@ function Format-VsValue($e) {
     return (Limit-VsText ([string]$e.Value))
 }
 
-# The type name of a local, for output. VS leaves Type empty for a value it cannot read (an optimized-away variable),
-# so ask for the name as an expression (the type is known from the symbols even when the value is not). Empty when neither gives one.
+# The type name of a local, for output. VS leaves Type empty for a value it cannot read (an optimized-away variable);
+# then the name is empty and no empty "()" is printed. (Asking GetExpression for the name does not give the type of such a variable: checked on a real machine, 2026-11-25, TEST-PLAN 2-69.)
 function Get-VsTypeName($dte, $e) {
     $t = ""
     try { $t = [string]$e.Type } catch { }
-    if (-not $t) {
-        try { $x = $dte.Debugger.GetExpression([string]$e.Name, $false, 1000); if ($x) { $t = [string]$x.Type } } catch { }
-    }
     return $t.Trim()
 }
 
