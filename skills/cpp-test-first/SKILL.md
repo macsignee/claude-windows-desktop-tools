@@ -18,7 +18,7 @@ description: Windows デスクトップの C++ (Visual Studio / MSBuild。MFC・
 
   | 層 | プロジェクト | 種類 | MFC | テスト |
   |---|---|---|---|---|
-  | UI | メインの exe | exe | 使う/使わない | 下記「exe の種類による判断」による |
+  | UI | メインの exe | exe | 使う/使わない | `references/exe-kind.md` による |
   | ロジック | `<Name>Logic` 等 | **DLL** | 使わない | 対応する `<DLL名>Test` (GoogleTest の exe) |
   | データ | `<Name>Data` 等 | **DLL** | 使わない | 対応する `<DLL名>Test` (GoogleTest の exe) |
 
@@ -29,43 +29,10 @@ description: Windows デスクトップの C++ (Visual Studio / MSBuild。MFC・
   - 切り出しの変更は、ユーザーの了承を得てから、行う。
 
 ### exe の種類による判断 (メインの exe をテストするかどうか)
-メインの exe の `SubSystem` (`Windows` か `Console`) で、方針が変わる。
-
-- **Windows (GUI、`CWinApp` + メッセージループあり):** ウィンドウが開き、手動で閉じるまで終了しない。GoogleTest の「実行して終了コードと出力を見る」という前提に合わないため、通常の単体テスト (ロジック/データ DLL と同じ枠組み) は**しない** (UI 層として、上の「対象が UI 層に書かれている場合」の扱いにする)。
-  - このため、ウォッチャーの既定のテスト検出パターン (`*Test.exe`) にメインの exe の名前が偶然一致しても (例: プロジェクト名が `...Test` で終わる場合)、それは除外して、GoogleTest として実行しない (ホスト側ツールの対応は `watch_and_build.ps1` 側で行う)。
-  - **ただし、別カテゴリの「UI 自動化テスト」としてなら、GUI exe もテストできる。** 本番コードにテスト専用のフックを足さず、**実際に存在するコマンド** (コマンドライン起動でのファイルを開く、`ID_FILE_SAVE` などの標準コマンド ID を `WM_COMMAND` で送る) と、保存されたファイルを外部から読むことで検証する。
-    クリックの模倣は、`SendMessage` で `WM_LBUTTONDOWN` を直接送るとドッキング UI 等のアクティブ化処理に吸収されて届かないことがあるため、`SendInput` (実際のマウス入力と同じ経路) を使う。ビューの HWND は `GetDlgItem(hwndFrame, 0xE900 /* AFX_IDW_PANE_FIRST */)` で取得できる。
-    これは、通常の DLL 単体テストより重く (別プロセスを起動し、実際にマウスを動かす)、exe ごとに個別の実装が要る。**ユーザーが明示的に望んだときだけ**行う。
-- **Console (メッセージループなし、`main()` が実行されて自然に終了する):** 通常の CLI プログラムと同じなので、**ロジック層・データ層と同じ感覚で、そのままテストしてよい** (GoogleTest の exe として書く、または実際に実行して標準出力・終了コードを確かめる)。
-  - ただし、対応は、ユーザーに「この exe (Console) もテストしますか」と確認してから行う (構成によっては、exe 本体ではなく、やはりロジック/データ DLL に切り出す設計を、ユーザーが選ぶこともある)。
-- 対応する DLL やテスト exe が、まだない場合は、下記「セットアップ」で作る (**ユーザーの了承を得てから**)。
+メインの exe の `SubSystem` (`Windows` か `Console`) で、方針が変わる。**メインの exe をテストするかを決めるときは、先に `references/exe-kind.md` を読む。**
 
 ## セットアップ (層やテストを、あとから足すとき)
-
-**最初のソリューション・メインのプロジェクト・層・テストは、`/new-solution` が作る** (層 `--layers` と、テスト `--tests` を、別々に指定できる)。
-この Skill が、セットアップに関わるのは、**作ったあとで、足りないものが分かったとき**だけ。
-
-1. **設定を読む:** `$SLN_DIR` の `CLAUDE.md` の `- 層:` と `- テスト:` の行 (なければ、構造から判定: `*Test` プロジェクトと GoogleTest の有無)。
-   - **`テスト: なし` の場合、この Skill (テスト先行) は、使えない。** 「テストが、導入されていません。`/new-solution --tests gtest` で、後付けできます」と案内して止まる (ユーザーが望めば、そのコマンドへ)。
-2. **足りないものを確認する (読み取りだけ):** 対象の層の DLL と、`<DLL名>Test` が、あるか。
-   - **DLL はあるが、テスト exe がない:** `/new-solution --tests gtest` (後付け) の対象。案内する。
-   - **対象の層の DLL がない** (例: `層: logic` で、データ層が必要になった): 次の 3. で、層を足す。
-3. **案を示して、了承を得て、同梱のスクリプトで足す。** 自分で `.vcxproj` や `.sln` を手書きしない。
-   ```bash
-   python3 <このSkillのフォルダ>/scripts/add_layer.py "$SLN_DIR" DataLayer --tests gtest
-   python3 <このSkillのフォルダ>/scripts/add_layer.py "$SLN_DIR" LogicLayer --tests gtest --uses DataLayer
-   ```
-   - `--tests gtest` (既定): DLL と、`<Name>Test` を足す。`--kind` の既定は、**ソリューションのメインが MFC なら `mfc-ext-dll`**、そうでなければ `dll` (v2.116.0。標準 DLL は `--kind mfc-std-dll`、通常の DLL は `--kind dll` で、明示する)。`--kind lib`: 静的ライブラリ。`--tests-only`: すでにある DLL に、テストだけを足す。
-   - GoogleTest は、**すでにあるソリューションと、同じ方式**で足される (`--gtest auto`。`gtest` プロジェクトがあれば source、それ以外は **vcpkg**。旧 NuGet 方式 (nuget) は、v2.31.0 で廃止。`packages\` に旧方式のテストがあっても、新しいテストは vcpkg で、出力に `NOTE: … 旧 NuGet 方式 …` が出る)。vcpkg 方式では、`vcpkg.json` に gtest が入り、テスト exe に `main.cpp` が置かれる。
-   - 名前の既定は `DataLayer` / `LogicLayer`。終了コード 3 (すでに存在) は、何も書かれていない。**既存のプロジェクトを、上書きしない。**
-   - 層を足したら、`CLAUDE.md` の `- 層:` の行も、実際の構成に合わせる。
-   - 出力の `GTEST_VCPKG: no-baseline` (vcpkg 方式): ウォッチャー経由で、`package_once.sh "$SLN_DIR" --timeout 1800 "vcpkg baseline" "vcpkg install"` を実行する (`add-package` Skill。初回のみ。2 回目以降は、キャッシュで速い)。
-   - 出力の `GTEST_SOURCE: to-fetch` (source 方式): ウォッチャー経由で、取得する (`new-solution` Skill の `scripts/gtest_once.sh`。手順は、`/new-solution` の「GoogleTest の仕上げ」と同じ)。
-4. **ベースラインを確認する (下記「手順」の 4. と同じ実行方法で、`build-test-loop` のスクリプトを使う):** ビルドが通り、**`PASSED`** になること。
-   - `BUILD_FAILED`: エラーを読んで直す。ベースのアプリ自体の、もともとのエラーなら、直さずに、報告する。
-   - `ENV_ERROR`: 出力先 (`x64\Debug\`)、GoogleTest の復元を確認して、ユーザーに報告する。
-   - **ベースラインが緑になる前に、本物のテストを書かない。**
-5. **メインから DLL を使う配線 (ProjectReference、インクルード) は、ここでは、しない。** 必要になったときに、ユーザーの了承を得て行う。
+**最初のソリューション・メイン・層・テストは `/new-solution` が作る。** 層・テストが足りないとき (対応する DLL やテスト exe がまだない) は、**先に `references/setup.md` を読む** (ユーザーの了承を得てから作る)。
 
 ## 手順
 
