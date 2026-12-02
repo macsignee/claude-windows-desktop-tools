@@ -2,6 +2,12 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.7] 2026-12-02 (`new-solution` の `.NET` の合図を強め、守ることを `SKILL.md` に戻した。文書のみ)
+
+- **きっかけ:** 新しいセッションで、`/new-solution --type wpf` を通したところ、`references/dotnet.md` を**読まずに**、`--dry-run` の出力だけで進めた (作成・ビルド・テスト 15 件は、成功した)。合図が、`.NET` の節の中にあるだけで、手順 3 の手前になかったため。
+- **直したこと:** (1) 手順 3 (案を示して、了承を得る) の先頭に、「`--type` が `wpf` / `winforms` / `csharp-dll` なら、先に `references/dotnet.md` を読む (`--tests gtest` なら `references/gtest.md`)」を入れた。`.NET` の節の合図も、「手順 3 の dry-run の前に読む。`--dry-run` の出力だけで進めない」にした。(2) 読み飛ばしても守られるよう、**守ること 4 点** (`MSBUILD_COMMON_DIR` は質問しない、NuGet の復元はウォッチャー、ベースラインは `build-test-loop` で `PASSED`、C++ 用の引数はエラー) を、`SKILL.md` に戻した。表は `references/dotnet.md` のまま。
+- `SKILL.md` は 28,382 → 29,115 バイト。テストの変更なし。
+
 ## [2.125.6] 2026-12-02 (`build-test-loop` の `SKILL.md` を、小さくした。動作は変えない。文書のみ)
 
 - **`SKILL.md` を 31,648 → 19,330 バイトにした (約 39% 減)。** プロジェクトの作成のたびに、必ず回るスキルなので、**1 回で `PASSED` になるときに、読まなくてよい内容**を、新しい `references/results.md` に移した: エラー出力・テスト失敗の要約の読み方、テスト失敗の扱い、`TEST_TIMEOUT` の扱い、警告の件数の詳細、`test_guard.py` の規則 (TMG001〜011)・`TEST_GUARD:` / `RESULT_INFO:` / `NOTE:` の行の読み方、ホスト側の構成・`ENV_ERROR`・`MSB4126`。
