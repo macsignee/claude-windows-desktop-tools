@@ -1889,6 +1889,16 @@ void SampleDlg::RefreshOutputs()
     }
     ShowText(IDC_ERROR_TEXT, error);
 
+    // 誤りの欄は、誤りがないとき隠す (空の LTEXT は、UIA が、直前の兄弟 (挨拶) の文字を、Name として借りるため。
+    // 隠した欄は、UIA の木に出ない。ダイアログは固定配置なので、ほかのコントロールは動かない)。
+    CWnd* errorControl = GetDlgItem(IDC_ERROR_TEXT);
+    const bool showError = !error.IsEmpty();
+    const bool shownNow = (errorControl->GetStyle() & WS_VISIBLE) != 0;   // 子の可視判定 (ウィンドウとして見えるか) は使わない (親が、まだ表示されていない OnInitDialog の間は、常に false になるため、自分のスタイルを見る)
+    if (shownNow != showError)
+    {
+        errorControl->ShowWindow(showError ? SW_SHOW : SW_HIDE);
+    }
+
     // 有効・無効は、最後に、まとめて適用する (CanXxx・IsValid は、複数の値に依存するので、更新漏れを防ぐ)。
     GetDlgItem(IDC_CLEAR_BUTTON)->EnableWindow(m_model.CanClear());
     // OK は、誤りがないときだけ有効にする (誤りの理由は、上の赤文字の欄に、常に見えている。押しても反応しないボタンは、無効にする)。
