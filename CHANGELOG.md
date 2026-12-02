@@ -2,6 +2,16 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.123.0] 2026-12-02 (vcpkg の `builtin-baseline` を、生成時に固定する。`vcpkg baseline` の偽の失敗で、調べものをしない。**生成物の変更**)
+
+- **きっかけ:** C++ の gtest (vcpkg 方式) のソリューションを作るたびに、`package_once.sh "vcpkg baseline"` が `FAILED` に見えた (「this vcpkg instance requires a manifest with a specified baseline in order to interact with ports」)。実際は、vcpkg が `builtin-baseline` を `vcpkg.json` に書いたあと、古いマニフェストを読み直してエラーにし、終了コード 1 で終わる偽の失敗で、確認用セッションが、スクリプトや `SKILL.md` を読んで調べ、「baseline は設定済み」と気づくまでに、トークンを使っていた (1 回の復旧で、出力が約 9,500 トークン)。
+- **根本対策 (`add_layer.py`・`/new-solution`):** `vcpkg.json` を作る (または gtest を足す) とき、`builtin-baseline` が空なら、`VCPKG_BASELINE` (実機で gtest 1.18.0 の取得・ビルドが通ったコミット) を書く。既存の値は、上書きしない。最初から `GTEST_VCPKG: present` になり、`vcpkg baseline` の往復 (と偽の失敗) が、なくなる。新しい版の gtest が要るときは、`package_once.sh <dir> "vcpkg baseline"` で、更新する。
+- **保険 (`package_once.sh`):** `vcpkg baseline` が、そのエラー文で失敗し、かつ `vcpkg.json` に `builtin-baseline` があれば、成功として扱う (1 行目は `OK`、2 行目に `NOTE:`)。続きの操作 (`vcpkg install` など) があれば、自動で実行する。baseline がない場合や、別のエラーは、`FAILED` のまま。すでに作ったソリューションや、`/add-package` の経路の保険。
+- **案内:** `new-solutions` の出力と、`new-solution`・`add-package` の `SKILL.md` を、新しい挙動に合わせた。
+- **テスト:** 生成直後に `GTEST_VCPKG: present` と `builtin-baseline` (40 桁の 16 進) があること、既存の値を上書きしないこと、`package_once.sh` が、偽の失敗を成功にし、続きの操作を実行し、本当の失敗 (baseline なし・別のエラー) は `FAILED` のままであること。
+- **実機は未確認:** 固定したコミットで、新規生成から、ビルド・テストが、`vcpkg baseline` なしで通ること。新しい空のフォルダで `/new-solution --type mfc-dialog --layers data,logic --tests gtest`。
+- **影響:** 新規生成と `/add-layer` が作る `vcpkg.json` だけ。すでに作ったものは、変わらない (`package_once.sh` の保険は、効く)。
+
 ## [2.122.0] 2026-12-02 (MFC のひな形で、誤りの欄を、誤りがないとき隠す。**生成物の変更**)
 
 - **きっかけ:** 誤りの文章の欄 (空の `LTEXT`) の UIA の `Name` が、誤りがないとき、直前の兄弟 (挨拶・小計) の文字を借りて、画面読み上げが同じ文字を 2 回読む。手引き 4.7 の UI テストでも、実害 (`Name` で、誤りが消えたことを確かめられない) として出た。

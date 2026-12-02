@@ -30,6 +30,24 @@ h_ok()    { { printf '%s## nuget versions Newtonsoft.Json%s\nNewtonsoft.Json: 10
 h_fail()  { { printf '%s## nuget add App/App.csproj Nope.Pkg%s\n' "$BOM" "$CR"; } > "$T/package_output.txt"; { printf '%serror: Unable to find package Nope.Pkg. No packages exist with this id in source(s): nuget.org%s\n' "$BOM" "$CR"; } > "$T/package_error.log"; printf FAILED > "$T/package_result.txt"; }
 h_env()   { { printf '%s[ENVIRONMENT ERROR - not a source code problem]%s\nERROR: vcpkg.exe was not found.%s\n' "$BOM" "$CR" "$CR"; } > "$T/package_error.log"; printf FAILED > "$T/package_result.txt"; }
 h_many()  { for i in $(seq 1 200); do echo "line $i"; done > "$T/package_output.txt"; printf OK > "$T/package_result.txt"; }
+# vcpkg baseline が、builtin-baseline を書いたのに、終了コード 1 で終わる (vcpkg が、古いマニフェストを読み直してエラーにする。偽の失敗)
+BASELINE_MSG="error: this vcpkg instance requires a manifest with a specified baseline in order to interact with ports. Please add 'builtin-baseline' to the manifest or add a 'vcpkg-configuration.json' that redefines the default registry."
+h_baseline_benign() {
+    if grep -q "vcpkg baseline" "$T/flag.copy"; then
+        printf '{"name":"x","version":"0.1.0","builtin-baseline":"%s","dependencies":["gtest"]}\n' "$(printf 'b%.0s' $(seq 1 40))" > "$T/vcpkg.json"
+        { printf '%s%s\n' "$BOM" "$BASELINE_MSG"; } > "$T/package_error.log"; printf FAILED > "$T/package_result.txt"
+    else
+        { printf '%s## vcpkg install%s\ninstalled gtest\n' "$BOM" "$CR"; } > "$T/package_output.txt"; printf OK > "$T/package_result.txt"
+    fi
+}
+h_baseline_real() {   # 同じ文だが、vcpkg.json に builtin-baseline がない (本当の失敗)
+    printf '{"name":"x","version":"0.1.0","dependencies":["gtest"]}\n' > "$T/vcpkg.json"
+    { printf '%s%s\n' "$BOM" "$BASELINE_MSG"; } > "$T/package_error.log"; printf FAILED > "$T/package_result.txt"
+}
+h_baseline_other() {   # baseline はあるが、別の失敗 (ネットワークなど)
+    printf '{"name":"x","version":"0.1.0","builtin-baseline":"%s","dependencies":["gtest"]}\n' "$(printf 'b%.0s' $(seq 1 40))" > "$T/vcpkg.json"
+    { printf '%serror: failed to fetch registry\n' "$BOM"; } > "$T/package_error.log"; printf FAILED > "$T/package_result.txt"
+}
 h_never() { :; }
 h_weird() { printf WEIRD > "$T/package_result.txt"; }
 h_stale() { sleep 2; h_ok; }
@@ -80,6 +98,20 @@ run_case h_ok --file "$T/ThirdParty.manifest"
 ok "--file: operations replayed one per line (comments / blank lines / CR dropped)" "$([ $RC = 0 ] && [ "$(cat "$T/flag.copy")" = "$(printf 'fetch nlohmann/json v3.11.3 json single_include\nfetch fmtlib/fmt 11.0.2 fmt')" ] && echo 1 || echo 0)"
 run_case h_ok "vcpkg search zlib" --file "$T/ThirdParty.manifest"
 ok "operation arguments come before --file lines" "$([ "$(head -1 "$T/flag.copy")" = "vcpkg search zlib" ] && [ "$(wc -l < "$T/flag.copy")" = 3 ] && echo 1 || echo 0)"
+
+# ---------------------------------------------------------------- vcpkg baseline の偽の失敗 (v2.123.0)
+run_case h_baseline_benign "vcpkg baseline"
+ok "baseline の偽の失敗: builtin-baseline が書かれていれば、OK (rc=0)。理由を 1 行 (調べなくてよい)" "$([ $RC = 0 ] && [ "$(head -1 <<<"$OUT")" = OK ] && [ "$(has "$OUT" 'builtin-baseline')" = 1 ] && [ "$(has "$OUT" '終了コード 1')" = 1 ] && echo 1 || echo 0)"
+rm -f "$T/vcpkg.json"
+run_case h_baseline_benign "vcpkg baseline" "vcpkg install"
+ok "baseline の偽の失敗: 続きの操作 (vcpkg install) を、自動で実行して、OK" "$([ $RC = 0 ] && [ "$(head -1 <<<"$OUT")" = OK ] && [ "$(has "$OUT" 'installed gtest')" = 1 ] && [ "$(cat "$T/flag.copy")" = "vcpkg install" ] && echo 1 || echo 0)"
+rm -f "$T/vcpkg.json"
+run_case h_baseline_real "vcpkg baseline"
+ok "baseline の本当の失敗 (同じ文で、builtin-baseline がない): FAILED のまま (rc=1)" "$([ $RC = 1 ] && [ "$(head -1 <<<"$OUT")" = FAILED ] && echo 1 || echo 0)"
+rm -f "$T/vcpkg.json"
+run_case h_baseline_other "vcpkg baseline"
+ok "baseline の別の失敗 (builtin-baseline はあるが、別のエラー): FAILED のまま (rc=1)" "$([ $RC = 1 ] && [ "$(head -1 <<<"$OUT")" = FAILED ] && echo 1 || echo 0)"
+rm -f "$T/vcpkg.json"
 
 # ---------------------------------------------------------------- 引数の検証 (ウォッチャーを呼ぶ前に、拒否する)
 bad() {  # $1=説明 残り=引数

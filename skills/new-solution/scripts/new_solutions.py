@@ -343,7 +343,7 @@ def cmd_create(parent, dry):
             print(f'  [{c["name"]}] {wp}')
             print(f'      ウォッチャー: run_watcher.cmd "{wp}"   (候補ごとに 1 つ)')
             if c['tests'] == 'gtest':
-                print('      GoogleTest (vcpkg): この候補を扱うとき、package_once.sh "vcpkg baseline" "vcpkg install" で仕上げる (GTEST_VCPKG: no-baseline)')
+                print('      GoogleTest (vcpkg): builtin-baseline は、生成時に固定済み (GTEST_VCPKG: present)。取得は、ビルドが行う (ウォッチャーの往復は、要らない)')
         if len(cands) >= 2:
             pw = to_windows_path(os.path.abspath(parent))
             print(f'  候補をまとめて起動する (候補ごとに、別のウィンドウ): run_watchers.cmd "{pw}"   (一覧だけ見る: 末尾に /list)')

@@ -105,6 +105,7 @@ bash <このSkillのフォルダ>/scripts/package_once.sh "$SLN_DIR" [--timeout 
    ```bash
    bash <Skill>/scripts/package_once.sh "$SLN_DIR" --timeout 1800 "vcpkg baseline" "vcpkg install"
    ```
+   - **`vcpkg baseline` が、エラー文「requires a manifest with a specified baseline」で `FAILED` に見えても、`builtin-baseline` が `vcpkg.json` に書かれていれば、`package_once.sh` が、成功として扱い、続きの操作に進む** (vcpkg の偽の失敗。`NOTE:` の行が出る。調べなくてよい)。`/new-solution` と `add_layer.py` が作る `vcpkg.json` は、最初から `builtin-baseline` を持つ (v2.123.0) ので、この操作自体が、ふつうは、要らない。
    - `vcpkg baseline` は、**初回だけ** (`vcpkg.json` に `builtin-baseline` を入れる。バージョンの固定)。`python3 -I <Skill>/scripts/cpp_pkg.py list "$SLN_DIR"` で、`baseline:` が `(none)` でなければ、不要。
    - ポートを足したあとの `vcpkg install` は、足した分だけビルドされる (キャッシュ)。
 5. **ビルドで確認:** `auto-build` / `build-test-loop`。vcpkg のライブラリは、**インクルードとリンクが自動** (`#include <fmt/core.h>`)。プロジェクトの設定の変更は、不要。
