@@ -317,6 +317,24 @@ for d in gen_mfc gen_mdi gen_sdi; do
     ok "$d: DPI awareness is declared in the vcxproj (Debug and Release: <Manifest><EnableDpiAwareness>true), not by SetProcessDPIAware()" "$([ "$(grep -c '<EnableDpiAwareness>true</EnableDpiAwareness>' "$T/$d/$d/$d.vcxproj")" = 2 ] && ! grep -q 'SetProcessDPIAware' "$T/$d/$d/SampleApp.cpp" && echo 1 || echo 0)"
 done
 
+# ---------------------------------------------------------------- 層とテストつきで生成したソリューションも、誤検知しない (v2.116.0 で、層が MFC 拡張 DLL・テスト exe (UseOfMfc) になり、
+# UIG-CTL100 / UIG-DPI002 が層とテスト exe に出た。上の --layers none の生成では、検出できなかった。v2.117.0 で、GUI の exe だけに限定した)
+mkdir -p "$T/gen_mfcl" "$T/gen_mdil" "$T/gen_sdil" "$T/gen_wfl" "$T/gen_wpfl"
+python3 "$NS" "$T/gen_mfcl" --type mfc-dialog --layers logic,data --tests gtest >/dev/null 2>&1
+python3 "$NS" "$T/gen_mdil" --type mfc-mdi --layers logic,data --tests gtest >/dev/null 2>&1
+python3 "$NS" "$T/gen_sdil" --type mfc --layers logic,data --tests gtest >/dev/null 2>&1
+python3 "$NS" "$T/gen_wfl" --type winforms --layers logic,data --tests mstest >/dev/null 2>&1
+python3 "$NS" "$T/gen_wpfl" --type wpf --layers data,logic,viewmodel --tests mstest >/dev/null 2>&1
+for d in gen_mfcl gen_mdil gen_sdil; do
+    ok "$d: the generated solution has layers and test projects (MFC ext-DLL layers with UseOfMfc, gtest exes)" "$([ -f "$T/$d/LogicLayer/LogicLayer.vcxproj" ] && [ -f "$T/$d/LogicLayerTest/LogicLayerTest.vcxproj" ] && grep -q '<UseOfMfc>' "$T/$d/LogicLayer/LogicLayer.vcxproj" && echo 1 || echo 0)"
+    out="$(chk "$T/$d" --all)"
+    ok "$d: layers and test exes are not reported (no UIG-CTL100 / UIG-DPI002; error 0 / warning 0)" "$([ "$(has "$out" 'error 0 / warning 0')" = 1 ] && [ "$(has "$out" ' UIG-CTL100 ')" = 0 ] && [ "$(has "$out" ' UIG-DPI002 ')" = 0 ] && echo 1 || echo 0)"
+done
+out="$(chk "$T/gen_wfl")"
+ok "gen_wfl: a WinForms solution with layers and MSTest projects: no warning" "$([ "$(has "$out" 'error 0 / warning 0')" = 1 ] && echo 1 || echo 0)"
+out="$(chk "$T/gen_wpfl")"
+ok "gen_wpfl: a WPF solution with layers: only UIG-LOC001 remains (same as without layers)" "$([ "$(has "$out" 'warning 1')" = 1 ] && [ "$(has "$out" ' UIG-LOC001 ')" = 1 ] && echo 1 || echo 0)"
+
 # ---------------------------------------------------------------- 参照文書と、規則 ID の対応
 ok "reference guideline exists, is v2.x, UTF-8 without BOM / CR" "$([ -f "$REF" ] && head -n 1 "$REF" | grep -q 'Windows Desktop UI Design Guidelines' && grep -q '^\*\*版:\*\*' "$REF" && [ "$(head -c3 "$REF" | xxd -p)" != efbbbf ] && ! grep -q $'\r' "$REF" && echo 1 || echo 0)"
 bad=""

@@ -2,6 +2,12 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.123.3] 2026-12-02 (`ui_guideline_check_test.sh` に、層・テストつきで生成したソリューションのテストを足した。テストのみ)
+
+- **きっかけ:** v2.116.0 の誤検知 (層の MFC 拡張 DLL・テスト exe に、`UIG-CTL100`・`UIG-DPI002`) は、生成ソリューションのテストが、すべて `--layers none` だったため、検出できなかった (v2.117.0 で、疑似プロジェクトのテストを足して固定した)。
+- **追加:** `/new-solution` で、層とテストつきで生成した MFC (ダイアログ・MDI・SDI。`--layers logic,data --tests gtest`)・WinForms (`--layers logic,data --tests mstest`)・WPF (`--layers data,logic,viewmodel --tests mstest`) に、検査を当てる。MFC は、`UIG-CTL100`・`UIG-DPI002` が出ず、`error 0 / warning 0` であること。WinForms は警告なし、WPF は `UIG-LOC001` だけ (層なしと同じ)。**v2.116.0 の状態の検査では、この 3 件 (MFC の 3 種類) が失敗することを確かめた。**
+- 生成物・スクリプトは、変えていない。
+
 ## [2.123.2] 2026-12-02 (v2.123.0 の実機確認の結果を、書いた。文書のみ)
 
 - **実機で確認 (MfcV6。`/new-solution --type mfc-dialog --layers data,logic --tests gtest --ui-tests flaui`):** `vcpkg.json` に、最初から `builtin-baseline` (`ed403b33…`) があり、出力は `GTEST_VCPKG: present`。**`vcpkg baseline` を実行せずに**、ビルド成功 (警告 0)、単体テスト 11 件、UI テスト 5 件が通った。`mfc-check`・`ui_guideline_check.py --all` が 0 件。`vcpkg_installed` に gtest 1.18.0 が取得されており、固定したコミットで解決できる。
