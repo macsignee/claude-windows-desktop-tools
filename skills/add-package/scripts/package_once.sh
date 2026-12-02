@@ -256,6 +256,25 @@ case "$STATUS" in
             show "$ERRLOG"
             exit 4
         fi
+        # vcpkg baseline の偽の失敗 (v2.123.0): vcpkg は、builtin-baseline を vcpkg.json に書いたのに、そのあと、古いマニフェストを読み直して、
+        # 「baseline が要る」というエラーで、終了コード 1 になることがある。baseline が書かれていれば、成功として扱い、続きの操作に進む
+        # (本当の失敗と取り違えて、調べものにトークンを使わない)。baseline がない、または、別のエラーなら、FAILED のまま。
+        if [ "${OPS[0]}" = "vcpkg baseline" ] && [ -f "$ERRLOG" ] \
+           && grep -q 'requires a manifest with a specified baseline' "$ERRLOG" \
+           && grep -q '"builtin-baseline"' "$DIR/vcpkg.json" 2>/dev/null; then
+            NOTE="NOTE: vcpkg baseline: builtin-baseline は vcpkg.json に書かれた (vcpkg の終了コード 1 と、エラー文は、無害。調べなくてよい)"
+            REST=("${OPS[@]:1}")
+            if [ "${#REST[@]}" -eq 0 ]; then
+                echo "OK"        # 1 行目は、状態 (契約)。理由は、2 行目
+                echo "$NOTE"
+                exit 0
+            fi
+            REST_OUT="$(bash "$0" "$DIR" --timeout "$TIMEOUT" "${REST[@]}")"; REST_RC=$?
+            printf '%s\n' "$REST_OUT" | head -n 1      # 続きの操作の、1 行目 (OK / FAILED など)
+            echo "$NOTE"
+            printf '%s\n' "$REST_OUT" | tail -n +2
+            exit "$REST_RC"
+        fi
         echo "FAILED"
         show "$ERRLOG"
         exit 1

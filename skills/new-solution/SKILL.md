@@ -115,8 +115,8 @@ disable-model-invocation: true
    - 出力の `MAIN_EXE_TARGETNAME: <名前> -> <名前>_Main` は、メインが exe で、名前が `Test` で終わるため、出力名を変えたという意味 (ウォッチャーが、アプリを、テストとして起動しないように)。**報告に明記する。**
 5. **GoogleTest の仕上げ (`--tests gtest` のとき)。** 出力の `GTEST_MODE` で分かれる。
    - **`GTEST_MODE: vcpkg`**
-     - `GTEST_VCPKG: present`: `vcpkg.json` に gtest と `builtin-baseline` がある。次へ (取得は、ビルドが行う。キャッシュがあれば、すぐ終わる)。
-     - `GTEST_VCPKG: no-baseline`: **ウォッチャー経由で、baseline の固定と、取得を行う** (自分でフラグを置かない。長いので、`run_in_background: true`、完了通知が来るまで、ほかのコマンドを実行しない)。
+     - `GTEST_VCPKG: present`: `vcpkg.json` に gtest と `builtin-baseline` がある (**v2.123.0 以降は、生成時に baseline を固定するので、ふつうは、これ**)。次へ (取得は、ビルドが行う。キャッシュがあれば、すぐ終わる)。
+     - `GTEST_VCPKG: no-baseline` (古い `vcpkg.json` だけ): **ウォッチャー経由で、baseline の固定と、取得を行う** (自分でフラグを置かない。長いので、`run_in_background: true`、完了通知が来るまで、ほかのコマンドを実行しない)。
        ```bash
        bash <add-package Skill のフォルダ>/scripts/package_once.sh "$PWD" --timeout 1800 "vcpkg baseline" "vcpkg install"
        ```

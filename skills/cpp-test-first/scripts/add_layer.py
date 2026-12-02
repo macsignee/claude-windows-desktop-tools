@@ -1188,6 +1188,13 @@ def describe_gtest(mode, status):
         ('' if status == 'present' else ' (ウォッチャーで取得: gtest_once.sh)')
 
 
+# 生成する vcpkg.json に、最初から固定する builtin-baseline (vcpkg レジストリのコミット)。実機 (2026-12-01、VS 18 の vcpkg) で、
+# このコミットで gtest 1.18.0 の取得・ビルドが通った。`vcpkg baseline` (ウォッチャーとの往復) を、要らなくする。
+# vcpkg は、baseline を書いた直後に、終了コード 1 (「baseline が要る」) で終わることがあり (偽の失敗)、調べもので、トークンを使うため。
+# 新しい版の gtest が要るときは、`package_once.sh <dir> "vcpkg baseline"` で、新しいコミットに更新する (既存の値は、上書きしない)。
+VCPKG_BASELINE = 'ed403b337098c6dab8fbdf4dfdba9ec89612eb27'
+
+
 def ensure_vcpkg_manifest(sln_dir):
     """vcpkg.json に gtest を入れる (なければ作る)。.gitignore に vcpkg_installed/ を足す。ネットワークは使わない。"""
     p = os.path.join(sln_dir, 'vcpkg.json')
@@ -1201,6 +1208,8 @@ def ensure_vcpkg_manifest(sln_dir):
     deps = m.setdefault('dependencies', [])
     if 'gtest' not in [_dep_name(d) for d in deps]:
         deps.append('gtest')
+    if not m.get('builtin-baseline'):
+        m['builtin-baseline'] = VCPKG_BASELINE      # 既存の値 (vcpkg が書いた、または更新した値) は、上書きしない
     with open(p, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(m, f, indent=2, ensure_ascii=False)
         f.write('\n')

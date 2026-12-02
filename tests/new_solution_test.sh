@@ -107,7 +107,7 @@ check "--gtest nuget (旧 NuGet 方式) は、廃止: rc 2、理由を案内し�
 mkdir -p "$WORK/Q/Lonely"; python3 "$NEW" "$WORK/Q/Lonely" --type dll --layers none --tests gtest --gtest-from "$WORK/nonexistent" >"$WORK/out6b.txt" 2>&1; rc=$?
 check "--gtest-from (旧 NuGet 方式のコピー元) も、廃止: rc 2、何も作らない" bash -c "[ $rc -eq 2 ] && grep -q '廃止' '$WORK/out6b.txt' && [ -z \"\$(ls -A '$WORK/Q/Lonely')\" ]"
 mkdir -p "$WORK/Q/Lonely2"; python3 "$NEW" "$WORK/Q/Lonely2" --type dll --layers none --tests gtest >"$WORK/out6c.txt" 2>&1
-check "auto: vcpkg (baseline は、ウォッチャーで)" bash -c "grep -q 'GTEST_MODE: vcpkg' '$WORK/out6c.txt' && grep -q 'GTEST_VCPKG: no-baseline' '$WORK/out6c.txt'"
+check "auto: vcpkg (v2.123.0: builtin-baseline は、生成時に固定する。ウォッチャーの往復は、要らない)" bash -c "grep -q 'GTEST_MODE: vcpkg' '$WORK/out6c.txt' && grep -q 'GTEST_VCPKG: present' '$WORK/out6c.txt' && ! grep -q 'no-baseline' '$WORK/out6c.txt'"
 
 echo "== 6b. GoogleTest の vcpkg 方式 (--gtest auto が既定)"
 D="$WORK/R/Vcp"; mkdir -p "$D"
@@ -119,7 +119,7 @@ check "テストに main.cpp があり、main() を書いている" bash -c "gre
 check "テストの vcxproj: VcpkgEnableManifest と x64-windows-static-md" bash -c "grep -q 'VcpkgEnableManifest>true' '$D/LogicLayerTest/LogicLayerTest.vcxproj' && grep -q 'x64-windows-static-md' '$D/LogicLayerTest/LogicLayerTest.vcxproj'"
 check "DLL の vcxproj には、Vcpkg の設定を入れない" bash -c "! grep -q Vcpkg '$D/LogicLayer/LogicLayer.vcxproj'"
 check ".gitignore に vcpkg_installed/" grep -qx 'vcpkg_installed/' "$D/.gitignore"
-check "出力に GTEST_MODE: vcpkg と、baseline の案内" bash -c "grep -q 'GTEST_MODE: vcpkg' '$WORK/out6v.txt' && grep -q \"vcpkg baseline\" '$WORK/out6v.txt'"
+check "出力に GTEST_MODE: vcpkg と、GTEST_VCPKG: present (v2.123.0: baseline は、生成時に固定。vcpkg baseline の案内は、出ない)" bash -c "grep -q 'GTEST_MODE: vcpkg' '$WORK/out6v.txt' && grep -q 'GTEST_VCPKG: present' '$WORK/out6v.txt' && ! grep -q 'vcpkg baseline' '$WORK/out6v.txt'"
 check "CLAUDE.md: vcpkg の節 (main.cpp、C++17、Running main の行が出ない)" bash -c "grep -q 'vcpkg' '$D/CLAUDE.md' && grep -q 'main.cpp' '$D/CLAUDE.md' && grep -q 'C++17' '$D/CLAUDE.md'"
 check "XML が正しい" xml_ok "$D"
 

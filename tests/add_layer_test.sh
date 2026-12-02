@@ -198,7 +198,9 @@ python3 "$SCRIPT" "$S4" NuLib --gtest-from "$WORK/x" --dry-run >/dev/null 2>&1; 
 echo "== GoogleTest の vcpkg 方式 (--gtest auto が既定)"
 S5="$WORK/sln5"; make_sln "$S5"
 python3 "$SCRIPT" "$S5" CoreLib >"$WORK/out_vcp.txt" 2>&1; [ $? -eq 0 ] && ok "auto: vcpkg で追加できる" || { ng "auto: vcpkg で追加できる"; cat "$WORK/out_vcp.txt"; }
-check "出力: GTEST_MODE: vcpkg、GTEST_VCPKG: no-baseline" bash -c "grep -q 'GTEST_MODE: vcpkg' '$WORK/out_vcp.txt' && grep -q 'GTEST_VCPKG: no-baseline' '$WORK/out_vcp.txt'"
+check "出力: GTEST_MODE: vcpkg、GTEST_VCPKG: present (v2.123.0: 生成時に、builtin-baseline を固定する。vcpkg baseline の往復は、要らない)" bash -c "grep -q 'GTEST_MODE: vcpkg' '$WORK/out_vcp.txt' && grep -q 'GTEST_VCPKG: present' '$WORK/out_vcp.txt' && ! grep -q 'no-baseline' '$WORK/out_vcp.txt'"
+check "vcpkg.json に builtin-baseline (40 桁の 16 進) が、最初から入っている" bash -c "python3 -c \"import json,re,sys; b=json.load(open('$S5/vcpkg.json')).get('builtin-baseline',''); sys.exit(0 if re.fullmatch('[0-9a-f]{40}', b) else 1)\""
+check "既存の vcpkg.json の builtin-baseline は、上書きしない" bash -c "S9='$WORK/sln9'; mkdir -p \"\$S9\" && cp '$S5/.gitignore' \"\$S9/\" 2>/dev/null; printf '{\"name\":\"x\",\"version\":\"0.1.0\",\"builtin-baseline\":\"%s\",\"dependencies\":[]}' \$(printf 'a%.0s' \$(seq 1 40)) > \"\$S9/vcpkg.json\" && python3 -c \"import sys; sys.path.insert(0,'$(dirname "$SCRIPT")'); import add_layer as A; A.ensure_vcpkg_manifest('\$S9')\" && grep -q 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' \"\$S9/vcpkg.json\""
 check "vcpkg.json に gtest、.gitignore に vcpkg_installed/" bash -c "grep -q '\"gtest\"' '$S5/vcpkg.json' && grep -qx 'vcpkg_installed/' '$S5/.gitignore'"
 check "テスト: main.cpp あり、packages.config なし、gtest プロジェクトなし" bash -c "grep -q 'int main' '$S5/CoreLibTest/main.cpp' && [ ! -e '$S5/CoreLibTest/packages.config' ] && [ ! -e '$S5/gtest' ]"
 check "テストの vcxproj: Vcpkg の設定 (x64-windows-static-md)、DLL にはない" bash -c "grep -q 'VcpkgEnableManifest>true' '$S5/CoreLibTest/CoreLibTest.vcxproj' && grep -q 'x64-windows-static-md' '$S5/CoreLibTest/CoreLibTest.vcxproj' && ! grep -q Vcpkg '$S5/CoreLib/CoreLib.vcxproj'"
