@@ -37,6 +37,7 @@ Usage: mfc_check.py <dir> [--json <out.json>] [--max-lines 40] [--all]
   DLG010 warning 同じメンバーを、複数の DDX_Control に渡している (2 回目以降は、MFC が何もしない)
   DLG011 warning 画面モデルを使うダイアログの DoDataExchange に、DDV_* (自作の DDV_ も含む) がある (v2.119.0。失敗すると、自分でメッセージボックスを出し、検査が Validate() から外れる)
   DLG012 warning 画面モデルを使うダイアログの DDX_Text が、CString ではない型 (int・double など) のメンバーで受けている (v2.119.0。変換に失敗すると、MFC が固定の文章のメッセージボックスを出す)
+  APP001 warning CWinApp 派生クラスのあるプロジェクトで、.rc のメニュー・ツールバーにある ID_FILE_NEW / ID_FILE_OPEN / ID_FILE_PRINT_SETUP / ID_APP_ABOUT を、どのメッセージマップも結びつけていない (v2.124.0。CWinApp は割り当てないので、項目がグレーアウトする。標準 ID を接頭辞で「見つかった」扱いにする RES001 の見逃しを補う)
   MDI001 warning CMDIFrameWnd 派生のフレームが、OnCreateClient を上書きせず、IDR_MAINFRAME のメニューが 2 項目未満 (MFC の既定の OnCreateClient が、Window メニューを「右から 2 番目」と推測して、起動時に ASSERT で止まる)
   NSP001 warning CObject 派生のクラス (CDialog / CView / CDocument / CFrameWnd などを含む) が、名前空間の中にある (v2.89.0)
   DEC001 warning CObject 派生のクラスに、DECLARE_DYNAMIC / DECLARE_DYNCREATE / DECLARE_SERIAL がない (CWinApp / CWinThread 派生は除く)
@@ -1124,6 +1125,34 @@ def check_mdi_frames(pr, codes, rcinfo):
     return found
 
 
+# CWinApp が割り当てない、アプリ側の標準コマンド (APP001)。ID_APP_EXIT・ID_FILE_MRU_FILE* は CWinApp が、ID_FILE_SAVE* は CDocument が処理する
+APP_COMMANDS = ("ID_FILE_NEW", "ID_FILE_OPEN", "ID_FILE_PRINT_SETUP", "ID_APP_ABOUT")
+
+
+def check_app_commands(pr, codes, rcinfo):
+    """APP001: CWinApp 派生クラスがあるのに、メニュー・ツールバーのアプリ標準 ID が、どのメッセージマップにも結びつけられていない。
+    CWinApp は ID_FILE_NEW / ID_FILE_OPEN などを割り当てない (TN022) ので、ON_COMMAND がないと、項目がグレーアウトする (v2.100.1 の SDI の不具合)。
+    結びつけは、アプリ以外のクラス (フレーム・ビュー) でもよい (コマンドは、そこへも届く) ので、プロジェクト内のすべてのメッセージマップを見る。"""
+    classes = build_classes(codes)
+    apps = [c[0] for n, c in classes.items() if c[0]["bases"] and derives_from(n, classes, "CWinApp")]
+    if not apps:
+        return False
+    used = {}
+    for info in rcinfo.values():
+        for idn in APP_COMMANDS:
+            for table in (info["menu"], info["toolbar"]):
+                if idn in table:
+                    used.setdefault(idn, table[idn])
+    bound = {e["args"][0] for mp in pr.maps for e in mp["entries"]
+             if e["macro"] in ("ON_COMMAND", "ON_COMMAND_EX") and e["args"]}
+    app = apps[0]
+    for idn in APP_COMMANDS:
+        if idn in used and idn not in bound:
+            pr.add("APP001", "warning", f"{app['name']}: {idn} が .rc のメニュー・ツールバーにあるが、どのメッセージマップも ON_COMMAND({idn}, ...) で結びつけていない "
+                   "(CWinApp は、この ID を割り当てないので、項目がグレーアウトする。アプリのメッセージマップに結びつける)", pr.rel(app["file"]), app["line"])
+    return True
+
+
 # 画面モデル (ScreenModel) の検査 (SCM001 / SCM002) と、ダイアログのリポジトリの直接参照 (LAY004)
 SCREEN_WRAPPERS = re.compile(r"\b(?:CWnd|CDialog|CDialogEx|CEdit|CButton|CComboBox|CListBox|CListCtrl|CTreeCtrl|CStatic|CSliderCtrl|"
                              r"CSpinButtonCtrl|CProgressCtrl|CTabCtrl|CView|CFormView|CScrollView|CDocument|CFrameWnd|CMDIFrameWnd|"
@@ -1259,8 +1288,11 @@ def run(root, logic_names, data_names, ui_names=()):
             pr.checked = True    # CObject 派生のクラスがある (リソースも、メッセージマップも、なくても、検査した)
         if codes and check_screen_models(pr, codes):
             pr.checked = True    # 画面モデル・ダイアログがある
-        if codes and check_mdi_frames(pr, codes, {f: parse_rc(t) for f, t in pr.files if f.lower().endswith(".rc")}):
+        rcs_info = {f: parse_rc(t) for f, t in pr.files if f.lower().endswith(".rc")}
+        if codes and check_mdi_frames(pr, codes, rcs_info):
             pr.checked = True    # MDI のフレームがある
+        if codes and check_app_commands(pr, codes, rcs_info):
+            pr.checked = True    # CWinApp 派生クラスがある
     if has_ui_tests(root):   # UI テストのプロジェクトがあるときだけ (UI004)
         for pr in projects:
             if pr.checked:

@@ -526,6 +526,42 @@ void LegacyDlg::DoDataExchange(CDataExchange* pDX)
 }
 ''')
 w("empty/readme.txt", "no mfc here\n")
+# ---- APP001: CWinApp 派生クラスが、.rc のメニュー・ツールバーのアプリ標準 ID (ID_FILE_NEW / ID_FILE_OPEN / ID_FILE_PRINT_SETUP / ID_APP_ABOUT) を結びつけているか (v2.124.0) ----
+RES_APP = "#define IDR_MAINFRAME 128\n#define IDD_ABOUTBOX 100\n#define ID_FILE_NEW 57600\n#define ID_FILE_OPEN 57601\n#define ID_FILE_PRINT_SETUP 57603\n#define ID_APP_ABOUT 57664\n#define ID_APP_EXIT 57665\n#define ID_FILE_SAVE 57603\n"
+def rc_app(items):
+    return '#include "resource.h"\n#include "afxres.h"\nIDR_MAINFRAME MENU\nBEGIN\n    POPUP "File"\n    BEGIN\n' + "".join(f'        MENUITEM "x", {i}\n' for i in items) + '    END\nEND\n'
+def app_cpp(maps, extra=""):
+    return ('#include <afxwin.h>\nclass SampleApp : public CWinApp\n{\npublic:\n    BOOL InitInstance() override;\n    afx_msg void OnAppAbout();\n    DECLARE_MESSAGE_MAP()\n};\n'
+            + extra + 'BEGIN_MESSAGE_MAP(SampleApp, CWinApp)\n' + maps + 'END_MESSAGE_MAP()\n'
+            'BOOL SampleApp::InitInstance() { return TRUE; }\nvoid SampleApp::OnAppAbout() {}\n')
+ALL4 = ("ID_FILE_NEW", "ID_FILE_OPEN", "ID_FILE_PRINT_SETUP", "ID_APP_ABOUT", "ID_APP_EXIT")
+# app1: ID_FILE_OPEN と ID_FILE_PRINT_SETUP の結びつけがない (メニューにはある)
+# app2: すべて結びつけてある (ON_COMMAND と ON_COMMAND_EX。ID_APP_EXIT は CWinApp が処理するので、不要)
+# app3: メニューにない ID は、結びつけがなくても指摘しない / CWinApp 派生クラスがないプロジェクト (ライブラリ) は対象外
+for d, items, maps in (
+    ("app1", ALL4, "    ON_COMMAND(ID_APP_ABOUT, &SampleApp::OnAppAbout)\n    ON_COMMAND(ID_FILE_NEW, &CWinApp::OnFileNew)\n"),
+    ("app2", ALL4, "    ON_COMMAND(ID_APP_ABOUT, &SampleApp::OnAppAbout)\n    ON_COMMAND(ID_FILE_NEW, &CWinApp::OnFileNew)\n    ON_COMMAND_EX(ID_FILE_OPEN, &SampleApp::OnOpenEx)\n    ON_COMMAND(ID_FILE_PRINT_SETUP, &CWinApp::OnFilePrintSetup)\n"),
+    ("app3", ("ID_FILE_SAVE", "ID_APP_EXIT"), "    ON_COMMAND(ID_APP_ABOUT, &SampleApp::OnAppAbout)\n"),
+):
+    w(d + "/App/App.vcxproj", VCX % ("Application", ""))
+    w(d + "/App/resource.h", RES_APP)
+    w(d + "/App/App.rc", rc_app(items), "utf-16")
+    w(d + "/App/App.cpp", app_cpp(maps, "" if d != "app2" else "")
+      .replace("afx_msg void OnAppAbout();", "afx_msg void OnAppAbout();\n    afx_msg BOOL OnOpenEx(UINT);"))
+# app4: メインではなく、ほかのクラス (フレーム) の ON_COMMAND で結びつけている場合は、結びつけ済みとして扱う
+w("app4/App/App.vcxproj", VCX % ("Application", ""))
+w("app4/App/resource.h", RES_APP)
+w("app4/App/App.rc", rc_app(("ID_FILE_NEW", "ID_FILE_OPEN")), "utf-16")
+w("app4/App/App.cpp", app_cpp("    ON_COMMAND(ID_APP_ABOUT, &SampleApp::OnAppAbout)\n") +
+  'class MainFrame : public CFrameWnd { public: afx_msg void OnNew(); afx_msg void OnOpen(); DECLARE_MESSAGE_MAP() };\n'
+  'BEGIN_MESSAGE_MAP(MainFrame, CFrameWnd)\n    ON_COMMAND(ID_FILE_NEW, &MainFrame::OnNew)\n    ON_COMMAND(ID_FILE_OPEN, &MainFrame::OnOpen)\nEND_MESSAGE_MAP()\n'
+  'void MainFrame::OnNew() {}\nvoid MainFrame::OnOpen() {}\n')
+# app5: CWinApp 派生クラスのないプロジェクト (メニューだけを持つ DLL など) は、対象外
+w("app5/Lib/Lib.vcxproj", VCX % ("DynamicLibrary", ""))
+w("app5/Lib/resource.h", RES_APP)
+w("app5/Lib/Lib.rc", rc_app(("ID_FILE_NEW", "ID_FILE_OPEN")), "utf-16")
+w("app5/Lib/Lib.cpp", "#include <afxwin.h>\nvoid f() {}\n")
+
 PYEOF
 
 # ---- 正常なプロジェクト: 指摘なし (誤検出なし) ----
@@ -555,6 +591,25 @@ ok "DLG012: exactly 2 findings (CString members and DDX_Check with an int are fi
 ok "DLG011/012: a screen-model dialog with CString DDX_Text and DDX_Check has no finding (GoodDlg)" "$([ "$(grep -c 'GoodDlg: DD[VX]_' <<<"$out")" = 0 ] && echo 1 || echo 0)"
 ok "DLG011/012: a dialog that does not use a screen model is not reported even with DDV_ and a typed DDX_Text (LegacyDlg)" "$([ "$(grep -c 'LegacyDlg: DD[VX]_' <<<"$out")" = 0 ] && echo 1 || echo 0)"
 ok "DLG011/012 are warnings (the exit code stays 0 without errors)" "$(python3 -I "$S" "$T/ddv" >/dev/null; [ $? = 0 ] && echo 1 || echo 0)"
+
+# ---- APP001: CWinApp 派生クラスの、アプリ標準 ID の結びつけ ----
+out="$(python3 -I "$S" "$T/app1" --all --max-lines 100)"
+ok "APP001: ID_FILE_OPEN (in the menu, no ON_COMMAND) is reported" "$(has "$out" 'warning APP001 SampleApp: ID_FILE_OPEN')"
+ok "APP001: ID_FILE_PRINT_SETUP is reported" "$(has "$out" 'APP001 SampleApp: ID_FILE_PRINT_SETUP')"
+ok "APP001: exactly 2 findings (ID_FILE_NEW and ID_APP_ABOUT are bound, ID_APP_EXIT is handled by CWinApp)" "$([ "$(grep -c ' APP001 ' <<<"$out")" = 2 ] && echo 1 || echo 0)"
+ok "APP001: it is a warning (the exit code stays 0 without errors)" "$(python3 -I "$S" "$T/app1" >/dev/null; [ $? = 0 ] && echo 1 || echo 0)"
+out="$(python3 -I "$S" "$T/app2" --all --max-lines 100)"
+ok "APP001: all bound (ON_COMMAND and ON_COMMAND_EX) -> no finding" "$([ "$(has "$out" ' APP001 ')" = 0 ] && echo 1 || echo 0)"
+out="$(python3 -I "$S" "$T/app3" --all --max-lines 100)"
+ok "APP001: IDs that are not in the menu are not reported" "$([ "$(has "$out" ' APP001 ')" = 0 ] && echo 1 || echo 0)"
+out="$(python3 -I "$S" "$T/app4" --all --max-lines 100)"
+ok "APP001: bound by another class (a frame) -> treated as bound" "$([ "$(has "$out" ' APP001 ')" = 0 ] && echo 1 || echo 0)"
+out="$(python3 -I "$S" "$T/app5" --all --max-lines 100)"
+ok "APP001: a project without a CWinApp-derived class is not checked" "$([ "$(has "$out" ' APP001 ')" = 0 ] && echo 1 || echo 0)"
+for t in mfc mfc-mdi mfc-dialog; do
+    python3 "$ROOT/skills/new-solution/scripts/new_solution.py" "$T/gen_app_${t//-/_}" --type "$t" --layers none --tests none >/dev/null 2>&1
+    ok "APP001: generated --type $t has no APP001" "$([ -d "$T/gen_app_${t//-/_}" ] && [ "$(python3 -I "$S" "$T/gen_app_${t//-/_}" --all 2>&1 | grep -c ' APP001 ')" = 0 ] && echo 1 || echo 0)"
+done
 
 # ---- 問題だらけのプロジェクト: 各ルールが、検出される ----
 out="$(python3 -I "$S" "$T/bad" --all --max-lines 200 --json "$T/bad.json")"; rc=$?
