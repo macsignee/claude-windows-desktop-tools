@@ -26,6 +26,15 @@ import os
 import re
 import sys
 
+# ひな形のシナリオの切り替えのファイル。v2.125.11 より前に作ったソリューションは ScreenModelSelector.*、あとは ScenarioSelector.*
+SELECTOR_BASENAMES = ('ScenarioSelector', 'ScreenModelSelector')
+
+
+def has_scenario_selector(folder, ext):
+    return any(os.path.isfile(os.path.join(folder, n + ext)) for n in SELECTOR_BASENAMES)
+
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FLAUI_VER = '5.0.0'
 
@@ -1746,16 +1755,16 @@ def main():
         if os.path.isfile(xaml):
             t = open(xaml, encoding='utf-8-sig').read()
             standard = all(f'AutomationId="{i}"' in t for i in ('NameTextBox', 'GreetingText', 'ClearButton'))
-            # ひな形のシナリオの切り替え (ScreenModelSelector.cs) と、誤りの表示 (NameErrorText) があるときだけ、シナリオの UI テストを足す
-            if standard and 'AutomationId="NameErrorText"' in t and os.path.isfile(os.path.join(sln_dir, app, 'ScreenModelSelector.cs')):
+            # ひな形のシナリオの切り替え (ScenarioSelector.cs。旧名 ScreenModelSelector.cs も) と、誤りの表示 (NameErrorText) があるときだけ、シナリオの UI テストを足す
+            if standard and 'AutomationId="NameErrorText"' in t and has_scenario_selector(os.path.join(sln_dir, app), '.cs'):
                 fake_wpf = FAKE_TESTS_WPF
     elif kind == 'winforms':
         designer = os.path.join(sln_dir, app, 'Forms', 'MainForm.Designer.cs')
         if os.path.isfile(designer):
             t = open(designer, encoding='utf-8-sig').read()
             standard = all(f'{i}.Name = "{i}";' in t for i in ('NameTextBox', 'GreetingLabel', 'ClearButton'))
-            # ひな形のシナリオの切り替え (ScreenModelSelector.cs) があるときだけ、シナリオの UI テストを足す
-            if standard and os.path.isfile(os.path.join(sln_dir, app, 'ScreenModelSelector.cs')):
+            # ひな形のシナリオの切り替え (ScenarioSelector.cs。旧名 ScreenModelSelector.cs も) があるときだけ、シナリオの UI テストを足す
+            if standard and has_scenario_selector(os.path.join(sln_dir, app), '.cs'):
                 fake_winforms = FAKE_TESTS_WINFORMS
                 if 'NameErrorLabel.Name = "NameErrorLabel";' in t:
                     fake_winforms += FAKE_TESTS_WINFORMS_ERROR
@@ -1773,9 +1782,9 @@ def main():
                     if m:
                         mfc_ids['ID_' + key] = m.group(1)
         standard = len(mfc_ids) == 3
-        # シナリオの切り替え (ScreenModelSelector.h) と、誤りの表示 (IDC_ERROR_TEXT) が、ひな形にあるときだけ、シナリオの UI テストを足す
+        # シナリオの切り替え (ScenarioSelector.h。旧名 ScreenModelSelector.h も) と、誤りの表示 (IDC_ERROR_TEXT) が、ひな形にあるときだけ、シナリオの UI テストを足す
         fake_text = ''
-        if standard and os.path.isfile(os.path.join(proj_dir, 'ScreenModelSelector.h')):
+        if standard and has_scenario_selector(proj_dir, '.h'):
             for fn in os.listdir(proj_dir):
                 if fn.lower() == 'resource.h':
                     t = open(os.path.join(proj_dir, fn), encoding='utf-8-sig', errors='replace').read()

@@ -1615,7 +1615,7 @@ public:
 #include "SampleApp.h"
 #include "SampleDlg.h"
 #include "SampleScreenModel.h"
-#include "ScreenModelSelector.h"
+#include "ScenarioSelector.h"
 #include "ScreenModelUi.h"
 
 SampleApp theApp;
@@ -1651,15 +1651,15 @@ BOOL SampleApp::InitInstance()
 
     // 画面モデルを、組み立てる (composition root)。環境変数 APP_FAKE_SCREENS (Debug のときだけ読む) で、画面ごとに、シナリオの初期状態を当てる。
     // 一覧にあるのに、アプリにない画面・シナリオは、黙って無視せず、エラーで止める。
-    const auto fakes = ScreenModelSelector::ReadFakeScreens();
-    const auto unknown = ScreenModelSelector::UnknownScreens(fakes, { L"Main" });
+    const auto scenarios = ScenarioSelector::ReadScenarios();
+    const auto unknown = ScenarioSelector::UnknownScreens(scenarios, { L"Main" });
     if (!unknown.empty())
     {
         AfxMessageBox(CString(L"APP_FAKE_SCREENS に、アプリにない画面がある: ") + ToCString(unknown.front()), MB_ICONERROR);
         return FALSE;
     }
     @@NS@@::SampleScreenModel model;
-    if (const auto scenario = ScreenModelSelector::FakeScenario(fakes, L"Main"))
+    if (const auto scenario = ScenarioSelector::ScenarioFor(scenarios, L"Main"))
     {
         if (!ApplyMainScenario(model, *scenario))
         {
@@ -2306,7 +2306,7 @@ SELECTOR_H = '''#pragma once
 // **Debug のときだけ** 読む (Release では、常に空。シナリオが、製品に、紛れ込まない)。UI テストが、起動の前に、設定する。
 // 組み立てる場所 (InitInstance) が、読んだ結果を、本物の画面モデルに、初期状態として当てる。本物がまだない画面のつなぎは、別に Fake の画面モデル
 // (インターフェースを実装) を書き、InitInstance で選ぶ。
-namespace ScreenModelSelector
+namespace ScenarioSelector
 {
     struct Entry
     {
@@ -2354,7 +2354,7 @@ namespace ScreenModelSelector
     }
 
     // Debug のときだけ、APP_FAKE_SCREENS を読む。Release は、常に空 (すべて本物)。
-    inline std::vector<Entry> ReadFakeScreens()
+    inline std::vector<Entry> ReadScenarios()
     {
 #ifdef _DEBUG
         wchar_t* raw = nullptr;
@@ -2370,7 +2370,7 @@ namespace ScreenModelSelector
     }
 
     // 画面 screen にシナリオを当てるなら、そのシナリオ名 (空もある) を返す。当てないなら、空。
-    inline std::optional<std::wstring> FakeScenario(const std::vector<Entry>& entries, const std::wstring& screen)
+    inline std::optional<std::wstring> ScenarioFor(const std::vector<Entry>& entries, const std::wstring& screen)
     {
         for (const auto& e : entries)
         {
@@ -2443,8 +2443,8 @@ def main_files(name, mtype, ns, toolset, guid, sm_in_main=True, incs=()):
             # 画面モデル (ヘッダーだけ)。ロジック層があれば、そちらに置く (create_mode)。ここには、UI の境界の変換だけ置く
             files[f'{name}/ScreenModelUi.h'] = AUH.SM_UI_H
             extra.append('ScreenModelUi.h')
-            files[f'{name}/ScreenModelSelector.h'] = SELECTOR_H
-            extra += ['ScreenModelSelector.h']
+            files[f'{name}/ScenarioSelector.h'] = SELECTOR_H
+            extra += ['ScenarioSelector.h']
             if sm_in_main:
                 sm, _t = sample_screen_model(ns)
                 for fn, text in sm.items():

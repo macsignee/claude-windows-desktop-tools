@@ -2,6 +2,15 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.11] 2026-12-03 (シナリオの切り替えの名前を、実態に合わせて直した。**生成物の変更**。環境変数・属性・設定キーは、変えない)
+
+- **きっかけ:** ひな形の `ScreenModelSelector.ReadFakeScreens` が、名前から「テスト用の (Fake の) 画面モデルを選ぶもの」と読めたが、実際は、**UI テストが、起動したアプリの本物の画面モデルに、シナリオの初期状態 (名前が入力ずみ、検査の誤りがある、など) を当てる**ためのものだった (Fake のクラスは、ひな形に置いていない)。
+- **改名 (アプリ側。新しく作るソリューションから):** WinForms・WPF: `ScreenModelSelector` → **`ScenarioSelector`** (ファイル `ScenarioSelector.cs`)、`ReadFakeScreens` → **`ReadScenarios`**、`ApplyMain` → **`ApplyMainScenario`** (MFC の `ApplyMainScenario` と同じ名前)。MFC: 名前空間・ヘッダー `ScreenModelSelector.h` → **`ScenarioSelector.h`**、`ReadFakeScreens` → `ReadScenarios`、`FakeScenario` → **`ScenarioFor`**。変数名 `fakes` → `scenarios`。
+- **変えないもの (約束):** 環境変数 `APP_FAKE_SCREENS`・`UITEST_FAKE_SCREENS`、`uitest.settings` の `fake_screens=`、属性 `[FakeScreen]`。これらは、**更新できるテスト側のサポートファイル (`UiTestBase.cs`、`--refresh-support-files`) と、更新されないアプリ側 (`Program.cs` など) の約束**なので、変えると、すでに作ったソリューションで、シナリオが当たらなくなる。名前の由来は、`docs/DESIGN.md` に書いた。
+- **既存のソリューション:** 変わらない (旧名 `ScreenModelSelector.cs` / `.h` のまま)。`add_ui_tests.py` は、**旧名のファイルも、ひな形として扱い**、シナリオの UI テストを足す。
+- テスト: `new_solution_wpf` / `new_solution_winforms` / `new_solution` / `ui_tests_gen` の期待を新しい名前に直し、`ui_tests_gen_test.sh` に、旧名のソリューション (WPF・WinForms) に、シナリオの UI テストが足されるテストを 2 件足した (170 → 172)。
+- 文書・規約: `docs/UI-MODEL-GUIDE.md`・`docs/DESIGN.md`・`docs/MIGRATION-SCREEN-MODEL.md`・`rules/mfc-cpp.md`・`rules/winforms-view-model.md`・`skills/ui-test-first/references/model-switching.md` の名前を直した。
+
 ## [2.125.10] 2026-12-02 (`vs-debug` の `Get-VsTypeName` から、効かなかった `GetExpression` の補完コードを取り除いた。ホスト側の変更。動作は変わらない)
 
 - **取り除いたもの:** `host-tools/lib/vs-ide.ps1` の `Get-VsTypeName` の、型が空のときに `GetExpression(<名前>)` で型を補う処理。v2.105.1 で足したが、**実機 (2026-11-25、TEST-PLAN 2-69) で、読めない変数 (最適化で消えた変数) の型は取れなかった** (`GetExpression(名前)` は、読めない変数の型を返さない)。効果がなく、変数ごとに VS への問い合わせが 1 回余分に増えるだけだった。
