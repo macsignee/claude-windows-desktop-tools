@@ -2,6 +2,12 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.4] 2026-12-02 (`vs-debug` の `SKILL.md` を、小さくした。動作は変えない。文書のみ)
+
+- **`SKILL.md` を 33,957 → 24,961 バイトにした (約 26% 減)。** 条件つきの 2 つの節を、`references/` に移し、`SKILL.md` には、読む合図と要点だけを残した: 「原因は、こちらのコードか、外のライブラリか」(切り分け。`--inspect` の `STACK:` の所有者の印、`OWNER:` / `BOUNDARY:`、`--frame`) → `references/owner-boundary.md`、「UI の操作をきっかけに、デバッグして」(アタッチモード) → `references/ui-trigger.md`。ブレークポイント・出力の取り込み・ステップ実行・編集の競合・しないこと (安全の規則) は、そのまま。
+- テストの変更なし (関連テストは、すべて合格)。
+- 「`SKILL.md` のコンパクト化」の 3 本中の 3 本目 (1 本目: mfc-check #353、2 本目: new-solution #354)。
+
 ## [2.125.3] 2026-12-02 (`new-solution` の `SKILL.md` を、小さくした。動作は変えない。文書のみ)
 
 - **`SKILL.md` を 38,571 → 28,382 バイトにした (約 26% 減)。** 条件つきの 4 つの節を、`references/` に移し、`SKILL.md` には、読む合図と要点だけを残した: `.NET` (`wpf` / `winforms` / `csharp-dll`) → `references/dotnet.md`、GoogleTest の方式 → `references/gtest.md`、B. テストの後付け → `references/add-tests.md`、C. `.gitattributes` の確認 → `references/gitattributes.md`。A. 新規作成、前提、モードの判定、設定の記録、しないことは、そのまま。
