@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 すでにあるソリューションに、プロジェクトを足していく**入口**。作るのは、既存のスクリプト (`add_layer.py` / `add_project.py` / `add_ui_host.py` / `new_solution.py`)。**このコマンドは、手順の案内と、足したあとの記録・確認をする。** `.vcxproj` / `.csproj` / `.slnx` を、自分で手書きしない。
 
-**配布されていること:** `cpp-test-first` / `csharp-test-first` / `new-solution` / `build-test-loop` / `auto-build` の Skill (スクリプトは、それぞれの `scripts/`)。ウォッチャー (`run_watcher.cmd`) が、起動していること (ビルド・テストの確認のとき)。
+**配布されていること:** `cpp-test-first` / `csharp-test-first` / `new-solution` / `build-test-loop` / `auto-build` の Skill (スクリプトは、それぞれの `scripts/`)。ウォッチャー (`run_watcher.cmd`) は、起動済みとして進める (ビルド・テストの確認のとき。起動しているかは、質問しない。実行して、`WATCHER_NOT_RUNNING` (rc 3) が返ったときだけ、起動を依頼する)。
 
 ## 前提
 - カレントが、ソリューションフォルダ (`.sln` / `.slnx` があるフォルダ)。以降 `$SLN_DIR`。**なければ、`/new-solution` を案内して止まる。** 複数あれば、止まって、ユーザーに確認する。
