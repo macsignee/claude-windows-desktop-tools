@@ -11,7 +11,7 @@ Claude (WSL) は、Windows の Visual Studio を、直接操作できない。�
 **自分で `devenv.exe` / `powershell.exe` を実行しない** (WSL のサンドボックスからは、動かない)。同梱のスクリプトを使う。
 
 ## 前提
-- ユーザーが、対象のソリューションで `run_watcher.cmd` を起動済みであること (ビルドと同じウォッチャー。**`trigger_vs.flag` に対応した版** = `HOST_VERSION` 2.90.0 以降。`--output` / `--inspect` は 2.99.0 以降。`--step` / `--continue` / `--pause` / `--eval` は 2.101.0 以降。古ければ、`install.sh` で配り直して、ウォッチャーを再起動してもらう)。
+- ユーザーが、対象のソリューションで `run_watcher.cmd` を起動済みであること (**起動しているかは、質問しない。実行して、`WATCHER_NOT_RUNNING` (rc 3) が返ったときだけ、起動を依頼する**。ビルドと同じウォッチャー。**`trigger_vs.flag` に対応した版** = `HOST_VERSION` 2.90.0 以降。`--output` / `--inspect` は 2.99.0 以降。`--step` / `--continue` / `--pause` / `--eval` は 2.101.0 以降。古ければ、`install.sh` で配り直して、ウォッチャーを再起動してもらう)。
 - `$SLN_DIR` = `.sln` / `.slnx` があるフォルダ。
 
 ## スクリプト

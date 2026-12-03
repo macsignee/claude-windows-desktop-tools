@@ -20,7 +20,7 @@ UI テストは、**ビルド → テストの流れには、含まれない** (
 - **画面が DLL にあり、呼び出す exe がない構成のときは、先に、画面ホストを足す** (`python3 <Skill群>/cpp-test-first/scripts/add_ui_host.py "$SLN_DIR"`。UI DLL・画面ホストの exe・UI テストが、一緒にできる。`cpp-test-first` の `DLL-LAYOUT.md`)。
 - **UI テストのプロジェクト (`<アプリ>.UITests`) があること** (名前が `UITests` / `UiTests` で終わる、または FlaUI を参照。`CLAUDE.md` に「UI テスト (FlaUI)」の節がある)。**なければ、作る:** `python3 <Skill群>/new-solution/scripts/add_ui_tests.py "$SLN_DIR"` (ユーザーに確認してから。WPF / WinForms / MFC)。
 - **`CLAUDE.md` の `- メイン:` で、フレームワークを判定する** (WinForms / WPF / MFC)。**`<アプリ>.UITests/uitest.settings` の `desktop=` を読む。** `visible` (WPF の既定) なら、**実行の前に、ユーザーに伝える:** 「UI テストを、あなたのデスクトップで実行します。実行中 (数分) は、マウスとキーボードに触らないでください」。`separate` なら、不要。
-- ユーザーが、`run_watcher.cmd` を起動済みであること (なければ `WATCHER_NOT_RUNNING`。起動を依頼する)。ウォッチャーが古いと、`--filter` / `--ui-timeout` が無視される (`~/src/copy-host-tools.sh` で再配置して、再起動)。
+- ユーザーが、`run_watcher.cmd` を起動済みであること (**起動しているかは、質問しない。実行して、`WATCHER_NOT_RUNNING` (rc 3) が返ったときだけ、起動を依頼する**)。ウォッチャーが古いと、`--filter` / `--ui-timeout` が無視される (`~/src/copy-host-tools.sh` で再配置して、再起動)。
 
 ## 手順
 

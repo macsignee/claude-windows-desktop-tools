@@ -13,7 +13,7 @@ description: C++ (MSBuild / .vcxproj) と .NET (WPF などの SDK 形式 .csproj
 **C++ (`.vcxproj`)、.NET (`.csproj`。WPF を含む)、その混在の、どれでも、手順は同じ。** ウォッチャーが、ソリューションの中身を見て、ビルドの方法 (C++ ツール要求の有無、NuGet の復元) を決める。Skill 側で、切り替える必要はない。
 
 ## 前提
-- ユーザーが対象プロジェクトで `run_watcher.cmd` を起動済みであること。
+- ユーザーが対象プロジェクトで `run_watcher.cmd` を起動済みであること (**起動しているかは、質問しない。実行して、`WATCHER_NOT_RUNNING` (rc 3) が返ったときだけ、起動を依頼する**)。
 - プロジェクトフォルダ(.sln または .slnx があるフォルダ)を `$PROJ` とする。
 - **作業フォルダ (`solutions.md` があり、`.sln` / `.slnx` がないフォルダ) で起動しているとき** (複数の候補のソリューションを、比べているとき): `$PROJ` は、カレントではなく、対象の候補。`PROJ=$(python3 <Skill群>/new-solution/scripts/new_solutions.py resolve "$PWD" [<候補名>])` で決める (終了コード 2: 候補が複数 → 一覧を示して、ユーザーに質問する。3: 対象がない)。以降の `CLAUDE.md` や `docs/` は、`$PROJ` の下 (その候補のコピー)。**他の候補は、読まない・書かない。** ウォッチャーは、その候補のフォルダで、起動されている必要がある。
 
