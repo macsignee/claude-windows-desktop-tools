@@ -1615,11 +1615,14 @@ public:
 #include "SampleApp.h"
 #include "SampleDlg.h"
 #include "SampleScreenModel.h"
+#ifdef _DEBUG
 #include "ScenarioSelector.h"
+#endif
 #include "ScreenModelUi.h"
 
 SampleApp theApp;
 
+#ifdef _DEBUG
 namespace
 {
     // Main 画面のシナリオの初期状態を、画面モデルに当てる。知らないシナリオなら、false。
@@ -1643,13 +1646,17 @@ namespace
         return false;
     }
 }
+#endif
 
 BOOL SampleApp::InitInstance()
 {
     // DPI 認識モードは、.vcxproj のマニフェストツールの設定 (EnableDpiAwareness) で、宣言している (UI-DPI-002)。
     CWinApp::InitInstance();
 
-    // 画面モデルを、組み立てる (composition root)。環境変数 APP_FAKE_SCREENS (Debug のときだけ読む) で、画面ごとに、シナリオの初期状態を当てる。
+    // 画面モデルを、組み立てる (composition root)。
+    @@NS@@::SampleScreenModel model;
+#ifdef _DEBUG
+    // Debug のときだけ、環境変数 APP_FAKE_SCREENS で、画面ごとに、シナリオの初期状態を当てる (ScenarioSelector.h も、Debug のときだけ、コンパイルされる)。
     // 一覧にあるのに、アプリにない画面・シナリオは、黙って無視せず、エラーで止める。
     const auto scenarios = ScenarioSelector::ReadScenarios();
     const auto unknown = ScenarioSelector::UnknownScreens(scenarios, { L"Main" });
@@ -1658,7 +1665,6 @@ BOOL SampleApp::InitInstance()
         AfxMessageBox(CString(L"APP_FAKE_SCREENS に、アプリにない画面がある: ") + ToCString(unknown.front()), MB_ICONERROR);
         return FALSE;
     }
-    @@NS@@::SampleScreenModel model;
     if (const auto scenario = ScenarioSelector::ScenarioFor(scenarios, L"Main"))
     {
         if (!ApplyMainScenario(model, *scenario))
@@ -1667,6 +1673,7 @@ BOOL SampleApp::InitInstance()
             return FALSE;
         }
     }
+#endif
 
     // 画面の状態と規則は、画面モデルが持つ。ダイアログは、画面モデルを受け取って、表示と操作だけをする。
     SampleDlg dlg(model);
@@ -2297,13 +2304,15 @@ def write_plain(folder, rel, text, crlf=False):
 
 # 画面モデルの切り替え (Debug のときだけ、環境変数 APP_FAKE_SCREENS を読む)。メインのプロジェクトに置く (UI 側)
 SELECTOR_H = '''#pragma once
+#ifdef _DEBUG
 #include <cstdlib>
 #include <optional>
 #include <string>
 #include <vector>
 
-// 画面のシナリオ (状態の再現) の切り替え。環境変数 APP_FAKE_SCREENS (画面名のカンマ区切り。画面名:シナリオ名 も可。例: Main:InvalidName) を、
-// **Debug のときだけ** 読む (Release では、常に空。シナリオが、製品に、紛れ込まない)。UI テストが、起動の前に、設定する。
+// 画面のシナリオ (状態の再現) の切り替え。環境変数 APP_FAKE_SCREENS (画面名のカンマ区切り。画面名:シナリオ名 も可。例: Main:InvalidName) を読む。
+// **このヘッダーの中身は、Debug のときだけ、コンパイルされる** (Release には、シナリオの切り替えが、残らない。呼び出す側も、#ifdef _DEBUG で囲む)。
+// UI テストが、起動の前に、環境変数を設定する。
 // 組み立てる場所 (InitInstance) が、読んだ結果を、本物の画面モデルに、初期状態として当てる。本物がまだない画面のつなぎは、別に Fake の画面モデル
 // (インターフェースを実装) を書き、InitInstance で選ぶ。
 namespace ScenarioSelector
@@ -2353,10 +2362,9 @@ namespace ScenarioSelector
         return entries;
     }
 
-    // Debug のときだけ、APP_FAKE_SCREENS を読む。Release は、常に空 (すべて本物)。
+    // APP_FAKE_SCREENS を読む。
     inline std::vector<Entry> ReadScenarios()
     {
-#ifdef _DEBUG
         wchar_t* raw = nullptr;
         std::size_t length = 0;
         if (_wdupenv_s(&raw, &length, L"APP_FAKE_SCREENS") == 0 && raw != nullptr)
@@ -2365,7 +2373,6 @@ namespace ScenarioSelector
             std::free(raw);
             return Parse(text);
         }
-#endif
         return {};
     }
 
@@ -2401,6 +2408,7 @@ namespace ScenarioSelector
         return unknown;
     }
 }
+#endif
 '''
 
 

@@ -2,6 +2,13 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.16] 2026-12-03 (`ScenarioSelector` を、Release に残さない。生成物の変更)
+
+- **きっかけ:** `#if DEBUG` で囲んでいたのは、環境変数 `APP_FAKE_SCREENS` を読む部分だけで、クラス (`ScenarioSelector`) と、シナリオの中身 (`ApplyMainScenario` の "太郎" や 'あ' × 21 など) は、Release にも残っていた。コメントの「Release では、シナリオが、製品に、紛れ込まない」は、半分しか正しくなかった。
+- **直したこと (新しく作るソリューションから):** WinForms・WPF は `ScenarioSelector.cs` の全体を `#if DEBUG` ... `#endif` で、MFC (`--type mfc-dialog`) は `ScenarioSelector.h` の中身全体を `#ifdef _DEBUG` ... `#endif` で囲む。呼び出す側も囲む: `Program.cs` / `App.xaml.cs` / `SampleApp.cpp` の `InitInstance` (画面モデルを作る行は、囲みの外)。MFC の `SampleApp.cpp` の `ApplyMainScenario` と `#include "ScenarioSelector.h"` も同様。
+- **変えないもの:** 環境変数 `APP_FAKE_SCREENS`・`UITEST_FAKE_SCREENS`、`uitest.settings` の `fake_screens=`、`[FakeScreen]`、名前 (`ScenarioSelector` / `ReadScenarios` / `ApplyMainScenario` / `ScenarioFor`)。UI テストは Debug で動くので、影響しない。すでに作ったソリューションは変わらない。
+- **テスト:** `new_solution_winforms_test.sh`・`new_solution_wpf_test.sh`・`new_solution_test.sh` に、ファイル全体と呼び出し側が囲まれていることの確認を足した。実機のビルド (Debug と Release) は、未確認。
+
 ## [2.125.15] 2026-12-03 (`new-solution/SKILL.md` の `.NET` の節の合図の文言を直した。文書のみ)
 
 - **直したこと:** `.NET` の節の「手順 3 の dry-run を実行する前に、`references/dotnet.md` を読む」は、手順 0 の dry-run と食い違っていた。「案を示す前に (手順 3 より前に)、`references/dotnet.md` を読む」に直した。動作の変更なし。
