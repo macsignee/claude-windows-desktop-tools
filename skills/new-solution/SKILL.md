@@ -112,10 +112,23 @@ disable-model-invocation: true
    - テストなし → `auto-build` の手順で、ビルドが成功すること (`SUCCESS`)。
    - テストあり → `build-test-loop` の手順で、ビルドとテストが、`PASSED` になること (各 DLL のベースライン用の 1 件のテスト)。**vcpkg 方式の `vcpkg install` と、source 方式の初回は、`gtest` のコンパイルで、少し長い。**
    - 失敗したら、それぞれの Skill の規則で直す。**手書きのプロジェクトの、最初のビルド**なので、設定の不備が出る可能性がある。環境の問題 (`ENV_ERROR`、ウォッチャー未起動) は、直さずに、報告する。
-7. **報告して、終わる。** 作ったもの、モード (層・テスト・GoogleTest の方式)、確認の結果、`CLAUDE.md` に設定が書かれたこと、次の行動 (仕様書がすでにあれば **`/add-feature`**。なければ **`/brainstorm` (メモ) → `/update-from-ideas` (正式な仕様書)**) を、短く示す。自動で、次に進まない。
-   - ユーザーに、Visual Studio で `.slnx` を開いて、問題がないか確認してもらうとよい、と添える。
+7. **報告して、終わる。** **種類 (WPF・WinForms・MFC・C# DLL など) によらず、次の様式で、同じ見出し・同じ順序で書く** (ばらつかせない。`.slnx` の名前を、必ず書く)。自動で、次に進まない。
+   ```
+   作成しました: <名前>.slnx (<フォルダのパス>)
+   - メイン: <名前> (<種類。MFC ダイアログ / MFC SDI / WinForms / WPF など>)
+   - 層: <名前 (種類)> を列挙。なければ「なし」
+   - テスト: <フレームワーク> — <テストのプロジェクト名>。なければ「なし」
+   - UI テスト: <プロジェクト名> / なし
+   - GoogleTest の方式 (C++ のときだけ): <auto / vcpkg / source>
+   - ベースライン確認: <PASSED の 2 行目をそのまま。例: build: SUCCESS / tests: 13 passed (...)>
+   - 設定: CLAUDE.md に記録済み
+   次の行動: 仕様書があれば /add-feature。なければ /brainstorm (メモ) → /update-from-ideas (正式な仕様書)
+   注意 (該当するものだけ。1 項目 1 行):
+   - Visual Studio で <名前>.slnx を開いて、問題がないか確認する
+   - (メインが exe のとき) <DefaultStartup の注意。下記>
+   - (.NET のとき) MSBUILD_COMMON_DIR が未設定なら、Windows 側で設定して、VS を再起動する
+   ```
    - **メインが exe のとき:** `.slnx` の `DefaultStartup="true"` を、メインに付けてある (最初に開くとき、メインが、スタートアッププロジェクトになる)。**ただし、`.vs/` の個人の設定 (`.suo`) が優先される。** 実行 (F5) で、「有効な Win32 アプリケーションではありません」が出たら、DLL が選ばれているので、メインを、右クリックの「スタートアップ プロジェクトに設定」で選び直す、と添える。
-
 ## B. テストの後付け (`--tests gtest` (C++) / `--tests mstest` (.NET)、すでにソリューションがある)
 モードの判定で B になったら、**先に `references/add-tests.md` を読んで**、その手順で進める。
 
