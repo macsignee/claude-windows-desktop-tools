@@ -38,7 +38,7 @@ disable-model-invocation: true
 引数 (`$ARGUMENTS`) で指定された項目は、質問しない。**省略した項目は、質問する。特に `--tests` は、省略されたら、必ず質問する (黙って既定にしない)。**
 
 ## .NET (`--type wpf` / `winforms` / `csharp-dll` のとき)
-**C++ とは別の経路** (GoogleTest・DLL・`.vcxproj` を使わない)。**手順 3 の dry-run を実行する前に、`references/dotnet.md` を読む** (生成物の構成・名前空間・MVVM の基底・作るファイル・規約・追加の引数。了承の質問で、案を正確に示すため。**`--dry-run` の出力だけで進めない**)。
+**C++ とは別の経路** (GoogleTest・DLL・`.vcxproj` を使わない)。**案を示す前に (手順 3 より前に)、`references/dotnet.md` を読む** (生成物の構成・名前空間・MVVM の基底・作るファイル・規約・追加の引数。了承の質問で、案を正確に示すため。**`--dry-run` の出力だけで進めない**)。
 - **守ること (読んでも読まなくても):** `msbuild-common` の場所 (`MSBUILD_COMMON_DIR`) は**質問しない**。NuGet の復元は**ウォッチャーのビルドが行う** (ホストが nuget.org に届くこと)。作成後のベースライン確認は **`build-test-loop` で `PASSED`** (テストなしなら `auto-build` で `SUCCESS`。GoogleTest の仕上げは**ない**)。**C++ 用の引数 (`--layer-kind` / `--gtest` / `--gtest-from` / `--toolset`、`--tests gtest`) は、エラー。**
 
 ## GoogleTest (`--tests gtest` のとき)
