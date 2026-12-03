@@ -706,11 +706,14 @@ public partial class App : Application
         base.OnStartup(e);
 
         // 画面と ViewModel を組み立てる場所 (composition root)。DI コンテナを導入するときは、ここで構成する。
+        var viewModel = new MainViewModel();
+#if DEBUG
         // Debug のときだけ、環境変数 APP_FAKE_SCREENS で、画面ごとに、シナリオの初期状態を当てる (一覧にあるのに、アプリにない画面は、止める)。
+        // ScenarioSelector も、Debug のときだけ、コンパイルされる。
         var scenarios = ScenarioSelector.ReadScenarios();
         ScenarioSelector.ThrowIfUnknown(scenarios, "Main");
-        var viewModel = new MainViewModel();
         ScenarioSelector.ApplyMainScenario(scenarios, viewModel);
+#endif
         var window = new MainWindow
         {{
             DataContext = viewModel,
@@ -1078,22 +1081,22 @@ public class RepositoryExceptionTests
 def scenario_selector_cs(ns, model_ns, model_type):
     """Fake (シナリオ) の切り替え。WinForms は model_type = IMainScreenModel、WPF は MainViewModel (どちらも、Name を設定できる)。"""
     usings = "\n".join(f"using {u};" for u in sorted({model_ns}))
-    return f"""{usings}
+    return f"""#if DEBUG
+{usings}
 
 namespace {ns};
 
-/// <summary>画面のシナリオの切り替え。環境変数 APP_FAKE_SCREENS (画面名のカンマ区切り。画面名:シナリオ名 も可。例: Main:InvalidName) を、
-/// <b>Debug のときだけ</b> 読む (Release では、常に空。シナリオが、製品に、紛れ込まない)。UI テストが、起動の前に、設定する。
-/// 組み立てる場所 (Program.cs / App.xaml.cs) が、読んだ結果を、画面モデルに当てる。
+/// <summary>画面のシナリオの切り替え。環境変数 APP_FAKE_SCREENS (画面名のカンマ区切り。画面名:シナリオ名 も可。例: Main:InvalidName) を読む。
+/// <b>このファイルは、Debug のときだけ、コンパイルされる</b> (Release には、このクラスも、シナリオの中身も、残らない。呼び出す側も、#if DEBUG で囲む)。
+/// UI テストが、起動の前に、環境変数を設定する。組み立てる場所 (Program.cs / App.xaml.cs) が、読んだ結果を、画面モデルに当てる。
 /// シナリオは、<b>本物の画面モデルに、初期状態を当てる</b> (状態の再現。誤りの表示など)。本物がまだない画面のつなぎは、
 /// 別に Fake の画面モデル (インターフェースを実装) を書き、ここで選ぶ。</summary>
 internal static class ScenarioSelector
 {{
-    /// <summary>シナリオを当てる画面と、そのシナリオ名 (空もある)。Release では、常に空。</summary>
+    /// <summary>シナリオを当てる画面と、そのシナリオ名 (空もある)。</summary>
     public static IReadOnlyDictionary<string, string> ReadScenarios()
     {{
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-#if DEBUG
         var text = Environment.GetEnvironmentVariable("APP_FAKE_SCREENS");
         if (!string.IsNullOrWhiteSpace(text))
         {{
@@ -1103,7 +1106,6 @@ internal static class ScenarioSelector
                 result[parts[0]] = parts.Length > 1 ? parts[1] : "";
             }}
         }}
-#endif
         return result;
     }}
 
@@ -1141,6 +1143,7 @@ internal static class ScenarioSelector
         }}
     }}
 }}
+#endif
 """
 
 
@@ -1159,11 +1162,14 @@ internal static class Program
         ApplicationConfiguration.Initialize();
 
         // 画面と画面モデルを組み立てる場所 (composition root)。DI コンテナを導入するときは、ここで構成する。
+        var model = new MainScreenModel();
+#if DEBUG
         // Debug のときだけ、環境変数 APP_FAKE_SCREENS で、画面ごとに、シナリオの初期状態を当てる (一覧にあるのに、アプリにない画面は、止める)。
+        // ScenarioSelector も、Debug のときだけ、コンパイルされる。
         var scenarios = ScenarioSelector.ReadScenarios();
         ScenarioSelector.ThrowIfUnknown(scenarios, "Main");
-        var model = new MainScreenModel();
         ScenarioSelector.ApplyMainScenario(scenarios, model);
+#endif
         var form = new MainForm();
         form.Bind(model);
         Application.Run(form);
