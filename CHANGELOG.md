@@ -16,7 +16,10 @@
 - **ウォッチャー・`git-remote` は変えない。** `SKILL.md` は、約 11KB (20KB 以下)。
 - **文書:** `README.md` (Skill 15 → 16 個、2-1・2-8 に追記、テストの表)、`docs/USAGE.md` (表と節)、`docs/DESIGN.md` 4.100。
 - **テスト:** `tests/git_publish_skill_test.sh` (構造と規則の確認)。
-- **実機の確認は、まだ** (3 つの場合: 新しいフォルダ + 名前 / 既存のリポジトリ + URL / 空ファイルや `bin/` がある状態で、確認で止まること。特に、サンドボックスが `.git/config` への書き込みを拒むかどうか)。
+- **実機の確認 (2026-12-04 夜、v2.126.1 で 4 つの場合とも合格):** 空ファイル・`bin/` あり (`GpStop1`)・空のフォルダ (`GpEmpty1`)・新しいフォルダ + 名前 (`GpNew1`)・既存のリポジトリ + URL (`GpUrl1`)。どれも、`git log`・`git remote -v`・`gh repo view`・GitHub 側のファイル一覧で裏づけた (非公開、`main`、upstream 設定済み、`.claude/`・`.remember/`・ダミーは入っていない)。
+  - **`.git/config` の件:** サンドボックスは、`git remote add` の書き込みを `error: could not write config file .git/config: Device or resource busy` で拒む。`SKILL.md` の案内 (コマンドを示して、ユーザーが WSL のターミナルで実行) は、`GpEmpty1`・`GpNew1`・`GpUrl1` で、そのまま働いた。`git init`・コミット・`git_once.sh --push --set-upstream` (ウォッチャー経由) は通る。
+  - **アカウント:** 4 回とも push が通った。Windows 側の Git Credential Manager には、`macsignee` と別のアカウントの 2 つが保存されていたが、`macsignee` で通った。
+  - **直したい点 (未修正):** (1) `GpStop1` では、`gh repo create` が `origin` を書いていたのに、セッションは「追加が失敗した」と報告し、ユーザーに `remote add` を頼んだ。`.git/config` の書き込みが失敗したら、先に `git remote -v` を読み、目的の `origin` があれば、そのまま push に進む。(2) 計画の「最初のコミットに入るもの」に、`.gitattributes`・`.gitignore` が書かれないことがある (`GpStop1`・`GpNew1`)。(3) 承認の文に、`main` への push の了承を兼ねることを、毎回書く (`GpUrl1` の計画は書かなかった)。(4) ウォッチャーが起動していないと、push で止まる (案内は働いた。確認用フォルダごとに起動する)。
 
 ## [2.125.19] 2026-12-04 (`/new-solution` が、作成後に `MSBUILD_COMMON_DIR` とウォッチャーを質問する件 (R18 の再発) を直した。`SKILL.md` とスクリプトの変更)
 
