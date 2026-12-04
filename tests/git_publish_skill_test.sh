@@ -44,6 +44,10 @@ ok "github.md: gh repo create <オーナー>/<名前> --private --source=. --rem
 ok "github.md: github.com と api.github.com。URL の入口 (HTTPS を勧める・トークン入りの URL は使わない)" "$(grep -q 'github.com' "$G" && grep -q 'api.github.com' "$G" && grep -q 'HTTPS' "$G" && grep -q 'トークンが入った URL' "$G" && echo 1 || echo 0)"
 ok "github.md: --push を含む行は、すべて「付けない」(--push を付ける例がない)" "$([ "$(grep -n -- '--push' "$G" | grep -vc '付けない')" = 0 ] && echo 1 || echo 0)"
 
+# 空のフォルダ・内部ファイル (v2.126.1)
+ok "SKILL.md: 空のフォルダは質問しない (.gitattributes だけのコミット)" "$(grep -q '`.gitattributes` だけのコミット' "$S" && grep -q '問題にしない (質問しない)' "$S" && echo 1 || echo 0)"
+ok "SKILL.md: .claude/・.remember/ をステージから外す (grep -zv)" "$(grep -qF -e 'grep -zv' "$S" && grep -qF -e "'^\\.claude/'" "$S" && grep -qF -e "'^\\.remember/'" "$S" && echo 1 || echo 0)"
+
 # 導線 (README・USAGE・CHANGELOG・VERSION・Skill の数)
 n="$(ls "$ROOT/skills" | wc -l)"
 ok "README.md: git-publish に触れ、Skill の数 ($n) が、skills/ と一致する" "$(grep -q 'git-publish' "$ROOT/README.md" && grep -q "Skill は $n 個ある" "$ROOT/README.md" && grep -q "Skill ($n 個" "$ROOT/README.md" && echo 1 || echo 0)"
