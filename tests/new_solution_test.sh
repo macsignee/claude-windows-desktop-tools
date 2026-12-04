@@ -421,6 +421,7 @@ D="$WORK/R/DK_console"; mkdir -p "$D"
 python3 "$NEW" "$D" --type console --layers logic,data --tests gtest --gtest vcpkg >/dev/null 2>&1
 check "console (MFC でないメイン): 層の既定は、通常の DLL のまま (UseOfMfc なし、<名前>Api.h)" bash -c "v='$D/LogicLayer/LogicLayer.vcxproj'; ! grep -q 'UseOfMfc' \$v && ! grep -q '_AFXEXT' \$v && [ -f '$D/LogicLayer/LogicLayerApi.h' ]"
 check "SKILL.md: --layer-kind の既定は、メインが MFC のとき mfc-ext-dll (MFC 三層)。標準 DLL・通常の DLL は、明示して指定する" bash -c "s='$REPO/skills/new-solution/SKILL.md'; grep -q 'メインが MFC のとき' \"\$s\" && grep -q '既定' \"\$s\" && grep -q 'MFC 三層' \"\$s\""
+check "SKILL.md (R18): 手順 6 は、質問せずに実行する。ウォッチャーも MSBUILD_COMMON_DIR も確認しない" bash -c "grep -q '^6\. \*\*ベースラインを確認する (質問せずに、そのまま実行する。ウォッチャーも \`MSBUILD_COMMON_DIR\` も、確認しない' '$REPO/skills/new-solution/SKILL.md'"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "すべて OK"; else echo "失敗あり"; fi
