@@ -1616,7 +1616,7 @@ public:
 #include "SampleDlg.h"
 #include "SampleScreenModel.h"
 #ifdef _DEBUG
-#include "ScenarioSelector.h"
+#include "DebugScenarios.h"
 #endif
 #include "ScreenModelUi.h"
 
@@ -1656,16 +1656,16 @@ BOOL SampleApp::InitInstance()
     // 画面モデルを、組み立てる (composition root)。
     @@NS@@::SampleScreenModel model;
 #ifdef _DEBUG
-    // Debug のときだけ、環境変数 APP_FAKE_SCREENS で、画面ごとに、シナリオの初期状態を当てる (ScenarioSelector.h も、Debug のときだけ、コンパイルされる)。
+    // Debug のときだけ、環境変数 APP_FAKE_SCREENS で、画面ごとに、シナリオの初期状態を当てる (DebugScenarios.h も、Debug のときだけ、コンパイルされる)。
     // 一覧にあるのに、アプリにない画面・シナリオは、黙って無視せず、エラーで止める。
-    const auto scenarios = ScenarioSelector::ReadScenarios();
-    const auto unknown = ScenarioSelector::UnknownScreens(scenarios, { L"Main" });
+    const auto scenarios = DebugScenarios::ReadScenarios();
+    const auto unknown = DebugScenarios::UnknownScreens(scenarios, { L"Main" });
     if (!unknown.empty())
     {
         AfxMessageBox(CString(L"APP_FAKE_SCREENS に、アプリにない画面がある: ") + ToCString(unknown.front()), MB_ICONERROR);
         return FALSE;
     }
-    if (const auto scenario = ScenarioSelector::ScenarioFor(scenarios, L"Main"))
+    if (const auto scenario = DebugScenarios::ScenarioFor(scenarios, L"Main"))
     {
         if (!ApplyMainScenario(model, *scenario))
         {
@@ -2303,7 +2303,7 @@ def write_plain(folder, rel, text, crlf=False):
 
 
 # 画面モデルの切り替え (Debug のときだけ、環境変数 APP_FAKE_SCREENS を読む)。メインのプロジェクトに置く (UI 側)
-SELECTOR_H = '''#pragma once
+DEBUG_SCENARIOS_H = '''#pragma once
 #ifdef _DEBUG
 #include <cstdlib>
 #include <optional>
@@ -2315,7 +2315,7 @@ SELECTOR_H = '''#pragma once
 // UI テストが、起動の前に、環境変数を設定する。
 // 組み立てる場所 (InitInstance) が、読んだ結果を、本物の画面モデルに、初期状態として当てる。本物がまだない画面のつなぎは、別に Fake の画面モデル
 // (インターフェースを実装) を書き、InitInstance で選ぶ。
-namespace ScenarioSelector
+namespace DebugScenarios
 {
     struct Entry
     {
@@ -2451,8 +2451,8 @@ def main_files(name, mtype, ns, toolset, guid, sm_in_main=True, incs=()):
             # 画面モデル (ヘッダーだけ)。ロジック層があれば、そちらに置く (create_mode)。ここには、UI の境界の変換だけ置く
             files[f'{name}/ScreenModelUi.h'] = AUH.SM_UI_H
             extra.append('ScreenModelUi.h')
-            files[f'{name}/ScenarioSelector.h'] = SELECTOR_H
-            extra += ['ScenarioSelector.h']
+            files[f'{name}/DebugScenarios.h'] = DEBUG_SCENARIOS_H
+            extra += ['DebugScenarios.h']
             if sm_in_main:
                 sm, _t = sample_screen_model(ns)
                 for fn, text in sm.items():

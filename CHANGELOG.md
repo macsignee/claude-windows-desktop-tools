@@ -2,6 +2,14 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.125.17] 2026-12-04 (`ScenarioSelector` を `DebugScenarios` に改名。生成物の変更)
+
+- **きっかけ:** v2.125.16 で、ファイル全体を `#if DEBUG` / `#ifdef _DEBUG` で囲み、Release に残らなくなった。実態は、「選ぶ」ではなく、「Debug のときだけ、環境変数からシナリオを読み、本物の画面モデルに初期状態を当てる」なので、`Selector` が合わなくなった (ユーザーの指摘。案 3 つのうち `DebugScenarios` を選んだ)。
+- **直したこと (新しく作るソリューションから):** クラス・名前空間・ファイル名を `ScenarioSelector` → **`DebugScenarios`** (WinForms・WPF: `DebugScenarios.cs`、MFC: `DebugScenarios.h`)。生成スクリプトの内部名 (`scenario_selector_cs` → `debug_scenarios_cs`、`SELECTOR_H` → `DEBUG_SCENARIOS_H`) も揃えた。
+- **変えないもの:** メソッド名 (`ReadScenarios`・`ThrowIfUnknown`・`ApplyMainScenario`・`ScenarioFor`・`UnknownScreens`)、環境変数 `APP_FAKE_SCREENS`・`UITEST_FAKE_SCREENS`、`uitest.settings` の `fake_screens=`、`[FakeScreen]`。すでに作ったソリューション (ファイルが `ScenarioSelector.*` / `ScreenModelSelector.*`) は変わらない。
+- **`add_ui_tests.py`:** ひな形のシナリオの切り替えのファイルとして、新名 `DebugScenarios.*` を足した (旧名 `ScenarioSelector.*`・`ScreenModelSelector.*` も、これまでどおり)。テストに、`ScenarioSelector.cs` (v2.125.11〜16 に作ったもの) のケースを足した。
+- **文書:** `DESIGN.md`・`UI-MODEL-GUIDE.md`・`MIGRATION-SCREEN-MODEL.md`・`rules/winforms-view-model.md`・`rules/mfc-cpp.md`・`model-switching.md` の名前を直した。実機のビルド (Debug・Release) は、未確認。
+
 ## [2.125.16] 2026-12-03 (`ScenarioSelector` を、Release に残さない。生成物の変更)
 
 - **きっかけ:** `#if DEBUG` で囲んでいたのは、環境変数 `APP_FAKE_SCREENS` を読む部分だけで、クラス (`ScenarioSelector`) と、シナリオの中身 (`ApplyMainScenario` の "太郎" や 'あ' × 21 など) は、Release にも残っていた。コメントの「Release では、シナリオが、製品に、紛れ込まない」は、半分しか正しくなかった。
