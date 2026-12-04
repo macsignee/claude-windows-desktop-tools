@@ -1461,3 +1461,17 @@ C++ / MFC に加えて、WPF / WinForms / C# のクラスライブラリ、規�
 - **`OnCreateClient` の上書きをやめた理由:** `CMDIFrameWndEx::OnCreateClient` (MFC のソース `afxmdiframewndex.cpp`) が、基底の呼び出しのあとで、クライアント領域をサブクラス化する。v2.60.1 の上書きは、`CreateClient(lpcs, nullptr)` を直接呼ぶので、これを飛ばす。ウィザードの `IDR_MAINFRAME` のメニューは 3 項目で、既定の推測 (右から 2 番目 = 表示) が成り立つ。ひな形も同じ構成にして、上書きを消した。**v2.60.1 の ASSERT の再発防止は、メニューの項目数 (3 項目) と `mfc-check` の MDI001 で守る。**
 - **決定 (SDI と共通):** 寄せなかったもの (理由つき) は、`CHANGELOG.md` の 2.104.0。ウィザードの `ChildFreme.cpp` は綴りの誤りなので、`ChildFrame.cpp` にした。
 - **次:** 実機の確認 (TEST-PLAN 2-66)。SDI (2-65) と同じ手順で。
+
+### 4.100 新しいリポジトリを作って push する (`git-publish` Skill。GitHub 版。v2.126.0)
+
+**決定 (ユーザー、2026-12-04):** フォルダを、新しい Git リポジトリにして、GitHub に公開するまでの作業全体を、**1 回の依頼で任せたい。**
+- **名前と構成:** `git-publish`。共通の手順は `SKILL.md`、GitHub 固有 (`gh` の確認・オーナー・`gh repo create`) は `references/github.md`。**Azure DevOps は、必要になったときに足す** (今は作らない)。`SKILL.md` は 20KB 以下。
+- **流れ:** 確認 (読み取りだけ。`gh auth status` を含む) → 計画を示して **1 回だけ承認** → `git init -b main` と設定 → `.gitattributes` の確認・追加 (**最初のコミットより前**。あとからだと、全ファイルが「変更あり」に見える) → コミット前の確認 (空ファイル・ビルド出力・改行・`user.name`。問題があれば、止まって聞く) → 最初のコミット → `gh repo create <オーナー>/<名前> --private --source=. --remote=origin` (**`--push` は付けない。コミットの後ろ**) → `git-remote` で push (`--set-upstream`)。
+- **入口は 2 つ:** (a) 名前・可視性・オーナー → `gh repo create`。(b) URL → `gh repo create` を飛ばして `git remote add origin`。
+- **決まり:** 可視性の既定は非公開 (公開は、はっきり言われたときだけ)。計画に、`gh` のアカウント名を書き、push に使う Windows 側のアカウントと同じか、1 行で確認する (`gh` は WSL の認証、push は Windows の Git Credential Manager。**別のアカウントになりうる**)。`gh` が認証の失敗を返したら、認証の操作はせず、「WSL のターミナルで `gh auth login`」と伝えて止まる。同名のリポジトリがあれば、別の名前を聞く (上書き・削除しない)。push が失敗しても、リポジトリは削除しない。認証情報は、探さない・作らない。
+- **`main` への push (`--allow-main`) の扱い:** `git-remote` は、「`main` へは、ユーザーが、はっきり言ったときだけ」としている。`git-publish` は、最初の push が必ず `main` になる (`git init -b main`) ので、**計画に「`main` に `--allow-main` で初めて push する」と書き、その承認を、はっきりした了承とする。** 計画の承認の前には、push しない。
+- **ステージの方法:** `git add -A` / `git add .` は使わない (`rules/git-wsl.md`。サンドボックスの空ファイルが入るため)。`git ls-files -z --others --exclude-standard | git add --pathspec-from-file=- --pathspec-file-nul` で、`.gitignore` で除外された分を除いた一覧を、名前で渡す。
+- **`.git/config` への書き込み (実機で確認する):** Claude Code のサンドボックスは、`.git/config` への書き込みを禁じることがある (`git-remote` の `UPSTREAM_PENDING` と同じ事情)。`git config`・`git remote add`・`gh repo create --remote` が、拒まれたときは、**止まって、実行するコマンドを示し、ユーザーに、WSL のターミナルで実行してもらう**。`gh repo create` が、GitHub 側にだけ作ってしまった場合は、作られたことと URL を伝える。
+- **ウォッチャーは変えない。** `gh repo create` は `github.com` と `api.github.com` に届く必要がある (`allowed_domains`)。
+- **持たない:** PR の作成・pull・merge・強制 push・リポジトリの削除。
+- **実機の確認 (3 つの場合):** 新しいフォルダ + 名前 / 既存のリポジトリ + URL / 空ファイルや `bin/` がある状態で、確認で止まること。
