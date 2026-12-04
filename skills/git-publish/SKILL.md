@@ -34,14 +34,14 @@ GitHub 固有の手順 (`gh` の確認・オーナー・`gh repo create`) は、
 - リモート: 入口 (a) は、`<オーナー>/<名前>`・**可視性** (既定は非公開)。(b) は URL。
 - **gh のアカウント名**。「push に使う Windows 側 (Visual Studio の Git) のアカウントが、これと同じであること」を、**1 行で、確認する** (違えば、承認の前に、そう言ってもらう)。
 - `.gitattributes` を足すか (なければ足す。`new-solution` の最小版)。
-- 最初のコミットに入るファイルの件数と、**入れないもの** (空ファイル・ビルド出力・`.claude/`・`.remember/`。手順 4)。**実ファイルが 1 つもない (空のフォルダ) ときは、「`.gitattributes` だけのコミット」と書く** (質問しない)。`user.name` / `user.email`。
-- push: `main` に、`--set-upstream --allow-main` で、初めて push する。**この計画の承認が、`main` への push の、はっきりした了承になる** (計画に、そう書く)。
+- 最初のコミットに入るファイルを、**足すもの (`.gitattributes`・`.gitignore`) も含めて、すべて名前で挙げる** (件数だけにしない)。**入れないもの** (空ファイル・ビルド出力・`.claude/`・`.remember/`。手順 4)。**実ファイルが 1 つもない (空のフォルダ) ときは、「`.gitattributes` だけのコミット」と書く** (質問しない)。`user.name` / `user.email`。
+- push: `main` に、`--set-upstream --allow-main` で、初めて push する。**この計画の承認が、`main` への push の、はっきりした了承になる。** 計画の最後の行に、毎回、そのまま書く: 「この計画の承認を、`main` への push の了承とします。」
 **承認の言い方:** 「はい、この内容で進めてください」。はっきりした肯定の返事だけ。ほかの質問への答えは、承認でない。
 
 ### 2. `git init -b main` と設定
 - リポジトリでなければ、`git -C <フォルダ> init -b main`。すでにリポジトリなら、飛ばす (ブランチは、そのまま)。
 - 設定 (`rules/git-wsl.md`): `core.autocrlf false`・`core.fileMode false`。`user.name` / `user.email` が、どこにもなければ、**止まって聞く** (勝手に作らない)。
-- **`.git/config` に書けない** (`could not lock config file`・`Operation not permitted`・`Read-only file system`) ときは、**止まって、実行するコマンドを、そのまま示し、ユーザーに、WSL のターミナルで実行してもらう。** 「実行した」と言われたら、続ける。
+- **`.git/config` に書けない** (`could not lock config file`・`could not write config file`・`Device or resource busy`・`Operation not permitted`・`Read-only file system`) ときは、**先に、その設定が、すでに入っていないか読む** (`git config --get <キー>`・`git remote -v`)。入っていれば、続ける (ユーザーに頼まない)。なければ、**止まって、実行するコマンドを、そのまま示し、ユーザーに、WSL のターミナルで実行してもらう。** 「実行した」と言われたら、続ける。
 
 ### 3. `.gitattributes` (最初のコミットより前)
 - なければ、`python3 <Skill群>/new-solution/scripts/new_solution.py <フォルダ> --add-gitattributes` で、最小版を作る (計画で承認ずみ)。**最初のコミットの前なので、`git add --renormalize` は要らない** (出力の、その案内は、読み飛ばす)。
@@ -67,7 +67,7 @@ GitHub 固有の手順 (`gh` の確認・オーナー・`gh repo create`) は、
 ### 6. リモートをつなぐ
 - **(a) `references/github.md`** の手順で、`gh repo create` を実行する (非公開・`--source=.`・`--remote=origin`)。**`--push` は付けない** (コミットが済んでから、手順 7 で push する)。**同名があれば、別の名前を聞く (上書き・削除しない)。**
 - **(b)** `git -C <フォルダ> remote add origin <URL>`。
-- つないだあと、`git -C <フォルダ> remote -v` で確かめる。`.git/config` に書けず、リモートが付いていなければ、手順 2 と同じに、止まって、コマンドを示す。
+- つないだあと、**`gh repo create` や `git remote add` が、エラーを返しても、必ず**、`git -C <フォルダ> remote -v` を読む (`gh repo create` は、`origin` を書いたあとで、別の書き込みに失敗することがある)。**目的の URL の `origin` が付いていれば、成功として、手順 7 に進む** (ユーザーに `remote add` を頼まない)。付いていなければ、手順 2 と同じに、止まって、コマンドを示す。
 
 ### 7. push (`git-remote` 経由)
 Windows の `git.exe` (認証は VS の Git と同じ) で、push する。**自分で `git push` しない。**

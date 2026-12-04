@@ -48,6 +48,11 @@ ok "github.md: --push を含む行は、すべて「付けない」(--push を�
 ok "SKILL.md: 空のフォルダは質問しない (.gitattributes だけのコミット)" "$(grep -q '`.gitattributes` だけのコミット' "$S" && grep -q '問題にしない (質問しない)' "$S" && echo 1 || echo 0)"
 ok "SKILL.md: .claude/・.remember/ をステージから外す (grep -zv)" "$(grep -qF -e 'grep -zv' "$S" && grep -qF -e "'^\\.claude/'" "$S" && grep -qF -e "'^\\.remember/'" "$S" && echo 1 || echo 0)"
 
+# 実機の確認で見つかった 3 点 (v2.126.2)
+ok "SKILL.md: .git/config の失敗 (could not write config file・Device or resource busy) では、先に設定が入っていないか読み、入っていれば続ける" "$(grep -q 'could not write config file' "$S" && grep -q 'Device or resource busy' "$S" && grep -q 'すでに入っていないか読む' "$S" && echo 1 || echo 0)"
+ok "SKILL.md: gh repo create や git remote add が、エラーを返しても、必ず remote -v を読み、目的の origin があれば手順 7 へ (remote add を頼まない)" "$(sed -n "${g},${h}p" "$S" | grep -q 'エラーを返しても、必ず' && sed -n "${g},${h}p" "$S" | grep -q 'remote -v' && sed -n "${g},${h}p" "$S" | grep -q '手順 7 に進む' && echo 1 || echo 0)"
+ok "SKILL.md: 計画に、足すもの (.gitattributes・.gitignore) も含めて、コミットに入るファイルを名前で挙げる。最後の行に main への push の了承を毎回書く" "$(sed -n "${b},${c}p" "$S" | grep -q '足すもの (`.gitattributes`・`.gitignore`) も含めて' && sed -n "${b},${c}p" "$S" | grep -q 'この計画の承認を、`main` への push の了承とします。' && echo 1 || echo 0)"
+
 # 導線 (README・USAGE・CHANGELOG・VERSION・Skill の数)
 n="$(ls "$ROOT/skills" | wc -l)"
 ok "README.md: git-publish に触れ、Skill の数 ($n) が、skills/ と一致する" "$(grep -q 'git-publish' "$ROOT/README.md" && grep -q "Skill は $n 個ある" "$ROOT/README.md" && grep -q "Skill ($n 個" "$ROOT/README.md" && echo 1 || echo 0)"

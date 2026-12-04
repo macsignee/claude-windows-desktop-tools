@@ -2,6 +2,16 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.126.2] 2026-12-04 (`git-publish`: 実機の確認 (v2.126.1) で見つかった 3 点を直した。`SKILL.md` のみ)
+
+- **きっかけ:** 実機の確認 4 つの場合 (`GpStop1`・`GpEmpty1`・`GpNew1`・`GpUrl1`)。結果は 2.126.0 の項。
+- **直したこと (`SKILL.md` のみ):**
+  1. `.git/config` に書けない (`could not write config file`・`Device or resource busy` を、エラーの例に追加) とき、`gh repo create` や `git remote add` がエラーを返したときは、**先に `git remote -v` (または `git config --get`) を読む。** 目的の `origin` があれば、ユーザーに頼まず、手順 7 (push) に進む (`GpStop1` では、`gh repo create` が `origin` を書いていたのに、依頼してしまった)。
+  2. 計画に、最初のコミットに入るファイルを、足すもの (`.gitattributes`・`.gitignore`) も含めて、**すべて名前で挙げる** (件数だけにしない。`GpStop1`・`GpNew1` で、実際より少なく書かれた)。
+  3. 計画の最後の行に、毎回、「この計画の承認を、`main` への push の了承とします。」と書く (`GpUrl1` の計画は、書かなかった)。
+- **直さないこと:** ウォッチャーが起動していないときの止まり方 (`WATCHER_NOT_RUNNING` で、起動を頼む) は、実機で働いた。確認の準備のメモ (確認用フォルダごとに起動する) は、`docs/HANDOFF-2026-12-04.md` 第 3 節に、すでにある。
+- **テスト:** `tests/git_publish_skill_test.sh` に 3 件 (先に Red を確認、32 → 35 件)。
+
 ## [2.126.1] 2026-12-04 (`git-publish`: 空のフォルダでも止まらない。`.claude/`・`.remember/` をコミットに入れない)
 
 - **きっかけ:** 実機の確認 (`GpStop1`)。準備のファイルが作られておらず、フォルダの中身が Claude Code の内部ファイルだけだった。セッションは、「実ファイルがほぼゼロ。どうする?」と質問した。`SKILL.md` に、空のフォルダの扱いがなく、手順 3 で足す `.gitattributes` も見落とされた。
