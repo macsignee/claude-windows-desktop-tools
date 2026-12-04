@@ -1474,4 +1474,5 @@ C++ / MFC に加えて、WPF / WinForms / C# のクラスライブラリ、規�
 - **`.git/config` への書き込み (実機で確認する):** Claude Code のサンドボックスは、`.git/config` への書き込みを禁じることがある (`git-remote` の `UPSTREAM_PENDING` と同じ事情)。`git config`・`git remote add`・`gh repo create --remote` が、拒まれたときは、**止まって、実行するコマンドを示し、ユーザーに、WSL のターミナルで実行してもらう**。`gh repo create` が、GitHub 側にだけ作ってしまった場合は、作られたことと URL を伝える。
 - **ウォッチャーは変えない。** `gh repo create` は `github.com` と `api.github.com` に届く必要がある (`allowed_domains`)。
 - **持たない:** PR の作成・pull・merge・強制 push・リポジトリの削除。
+- **実機の確認で、見つかったこと (v2.126.2):** `.git/config` は、`git remote add` が `Device or resource busy` で拒まれるが、`gh repo create` が `origin` を書くことがある。**失敗したら、先に読んで確かめる** (頼む前に、すでに入っていないか)。計画には、コミットに入るファイルを、足すものも含めて、名前で挙げ、最後の行に、`main` への push の了承を、毎回書く。
 - **実機の確認 (3 つの場合):** 新しいフォルダ + 名前 / 既存のリポジトリ + URL / 空ファイルや `bin/` がある状態で、確認で止まること。
