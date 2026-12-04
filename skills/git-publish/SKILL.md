@@ -34,7 +34,7 @@ GitHub 固有の手順 (`gh` の確認・オーナー・`gh repo create`) は、
 - リモート: 入口 (a) は、`<オーナー>/<名前>`・**可視性** (既定は非公開)。(b) は URL。
 - **gh のアカウント名**。「push に使う Windows 側 (Visual Studio の Git) のアカウントが、これと同じであること」を、**1 行で、確認する** (違えば、承認の前に、そう言ってもらう)。
 - `.gitattributes` を足すか (なければ足す。`new-solution` の最小版)。
-- 最初のコミットに入るファイルの件数と、**入れないもの** (空ファイル・ビルド出力など。手順 4)。`user.name` / `user.email`。
+- 最初のコミットに入るファイルの件数と、**入れないもの** (空ファイル・ビルド出力・`.claude/`・`.remember/`。手順 4)。**実ファイルが 1 つもない (空のフォルダ) ときは、「`.gitattributes` だけのコミット」と書く** (質問しない)。`user.name` / `user.email`。
 - push: `main` に、`--set-upstream --allow-main` で、初めて push する。**この計画の承認が、`main` への push の、はっきりした了承になる** (計画に、そう書く)。
 **承認の言い方:** 「はい、この内容で進めてください」。はっきりした肯定の返事だけ。ほかの質問への答えは、承認でない。
 
@@ -49,6 +49,7 @@ GitHub 固有の手順 (`gh` の確認・オーナー・`gh repo create`) は、
 
 ### 4. コミット前の確認 (問題があれば、止まって聞く)
 次を、`git status --short` と `git ls-files` などで調べる。**1 つでも当てはまれば、コミットせずに、止まって、内容を伝え、どうするか聞く** (勝手に消さない・`.gitignore` を書き換えない)。
+**次は、問題にしない (質問しない):** 実ファイルがない空のフォルダ (手順 3 の `.gitattributes` が入るので、最初のコミットは成り立つ)。`.claude/`・`.remember/` は、Claude Code の内部ファイルなので、**黙って、ステージから外す** (手順 5。計画の「入れないもの」に書く)。
 1. **空ファイル (0 バイト)。** サンドボックスが重ねる `.bashrc`・`.profile`・`.gitconfig`・`.mcp.json`・`.vscode`・`.idea`・`.claude/*` など (`rules/git-wsl.md` 「コミットの前に」の 4)。本物の空ファイルとの区別は、ユーザーに聞く。
 2. **ビルド出力・生成物:** `bin/`・`obj/`・`x64/`・`Debug/`・`Release/`・`.vs/`・`vcpkg_installed/`・`.claude-logs/`・`git_*.txt` が、コミットに入る予定に出ている (`.gitignore` がない、または、足りない)。`.gitignore` の追加は、**提案して、承認を得る**。
 3. **改行:** `.gitattributes` があるのに、`git ls-files --eol` で、`w/mixed` が出る。
@@ -58,9 +59,9 @@ GitHub 固有の手順 (`gh` の確認・オーナー・`gh repo create`) は、
 - すでにコミットがあるなら、飛ばす (未コミットの変更が、あれば、**伝えるだけ**。勝手にコミットしない)。
 - **ステージは、一覧を作って、名前で渡す** (`git add -A` / `git add .` を使わない)。
   ```bash
-  git -C <フォルダ> ls-files -z --others --exclude-standard | git -C <フォルダ> add --pathspec-from-file=- --pathspec-file-nul
+  git -C <フォルダ> ls-files -z --others --exclude-standard | grep -zv -e '^\.claude/' -e '^\.remember/' | git -C <フォルダ> add --pathspec-from-file=- --pathspec-file-nul
   ```
-  (`.gitignore` で除外された分は入らない。手順 4 で止めた分は、解決してから。)
+  (`.gitignore` で除外された分と、`.claude/`・`.remember/` は入らない。手順 4 で止めた分は、解決してから。)
 - メッセージは、ユーザーの指定があればそれ。なければ「最初のコミット」。コミットが、**push の前** (リモートの作成より前) に、済んでいること。
 
 ### 6. リモートをつなぐ
