@@ -40,6 +40,7 @@
 | ライブラリ (NuGet・vcpkg・GitHub のソース) を、足したい | 「○○を追加して」(`add-package`) |
 | Visual Studio で、ソリューションを開く・ブレークポイントを置く・デバッグ実行する | 「Visual Studio で開いて」「ブレークポイントを置いて」「デバッグを実行して」(`vs-debug`) |
 | コミットしたものを、リモートに push したい (fetch・状態の確認も) | 「push して」「fetch して」(`git-remote`) |
+| まだリモートのないフォルダを、新しい GitHub リポジトリにして、push したい | 「このフォルダを GitHub に上げて」(`git-publish`) |
 | 画面を、UI ガイドラインに沿って、設計・レビューしたい | 「画面をレビューして」(`ui-design-review`) |
 | 旧い構成 (Presenter 中心) の WinForms の画面を、画面モデルの構成へ移したい | [`MIGRATION-SCREEN-MODEL.md`](MIGRATION-SCREEN-MODEL.md) の手順で、1 画面ずつ頼む (**移さなくても動く。急がない**) |
 
@@ -129,6 +130,17 @@ OK、この案で足してください
 - **`main` / `master` へは、push しません** (「main に push してよい」と言ったときを除く)。強制 push・ブランチやタグの削除は、持ちません。
 - **pull・merge・rebase は、Claude は、しません。** `BEHIND:` (リモートの先行) が出たら、VS で、取り込みます。
 - 結果のファイル (`git_result.txt` など) は、ソリューションのフォルダに作られます (`/new-solution` が作る `.gitignore` に入っています。既存のものには、手で足します)。
+
+### フォルダを、新しい GitHub リポジトリにして、push する (`git-publish`)
+
+「このフォルダを GitHub に上げて」「`<名前>` というリポジトリを作って push して」「`<URL>` につないで push して」と頼みます (ウォッチャー 2.102.0 以降)。**作業全体を、1 回の依頼で任せられます。**
+
+- Claude は、先に、読み取りだけで確認し (`gh auth status` を含む)、**計画を示します。承認は、1 回だけ**です (「はい、この内容で進めてください」)。そのあとは、`git init -b main`・`.gitattributes`・最初のコミット・リポジトリの作成・push まで、止まらずに進みます。
+- **計画で見るところ:** gh のアカウント名 (push に使う Windows 側のアカウントと同じか、確かめてください)、可視性 (**既定は非公開**。公開は、「公開」と、はっきり言ったときだけ)、最初のコミットに入るファイル、`main` に push すること (この承認が、了承になります)。
+- **止まって聞く場合:** 空ファイル・ビルド出力 (`bin/`・`obj/` など)・改行の混在・`user.name` がない、同名のリポジトリがある。勝手に消したり、上書きしたりしません。
+- **`gh` の認証が要る**と言われたら、WSL のターミナルで `gh auth login` を実行してください (Claude は、認証の操作をしません)。`AUTH_REQUIRED` なら、Visual Studio (Git > プッシュ) で、1 回サインインします。
+- すでにある空のリポジトリの URL を渡すと、`gh repo create` を飛ばして、つなぎます。
+- 持たない操作: PR の作成・pull・merge・強制 push・リポジトリの削除。GitHub 以外 (Azure DevOps など) は、まだありません。
 
 ### Visual Studio を、Claude に操作させるとき (`vs-debug`)
 

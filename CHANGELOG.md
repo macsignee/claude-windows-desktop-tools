@@ -2,6 +2,16 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.126.0] 2026-12-04 (新しい Skill `git-publish`: フォルダを、新しい GitHub リポジトリにして、push するまでを、1 回の依頼で行う。GitHub 版)
+
+- **決定 (ユーザー):** 作業全体を、1 回の依頼で任せたい。Azure DevOps は、必要になったときに足す (今は作らない)。
+- **追加:** `skills/git-publish/SKILL.md` (共通の手順) と `skills/git-publish/references/github.md` (GitHub 固有: `gh auth status`・オーナー・同名の確認・`gh repo create`)。流れ: 確認 (読み取りだけ) → 計画を示して 1 回承認 → `git init -b main` と設定 → `.gitattributes` (最初のコミットより前) → コミット前の確認 (空ファイル・ビルド出力・改行・`user.name`。問題があれば止まって聞く) → 最初のコミット → `gh repo create --private --source=. --remote=origin` (`--push` なし) → `git-remote` で push (`--set-upstream --allow-main`)。入口は、名前を言われた場合 (`gh repo create`) と、URL を渡された場合 (`git remote add origin`)。
+- **決まり:** 可視性の既定は非公開 (公開は、はっきり言われたときだけ)。計画に、`gh` のアカウント名を書き、push に使う Windows 側のアカウントと同じか 1 行で確認する。`gh` の認証が要るときは、「WSL のターミナルで `gh auth login`」と伝えて止まる。同名のリポジトリがあれば、別の名前を聞く (上書き・削除しない)。push が失敗しても、リポジトリは削除しない。`main` への push は、計画の承認が、はっきりした了承になる (`docs/DESIGN.md` 4.100)。認証情報は、探さない・作らない。
+- **ウォッチャー・`git-remote` は変えない。** `SKILL.md` は、約 11KB (20KB 以下)。
+- **文書:** `README.md` (Skill 15 → 16 個、2-1・2-8 に追記、テストの表)、`docs/USAGE.md` (表と節)、`docs/DESIGN.md` 4.100。
+- **テスト:** `tests/git_publish_skill_test.sh` (構造と規則の確認)。
+- **実機の確認は、まだ** (3 つの場合: 新しいフォルダ + 名前 / 既存のリポジトリ + URL / 空ファイルや `bin/` がある状態で、確認で止まること。特に、サンドボックスが `.git/config` への書き込みを拒むかどうか)。
+
 ## [2.125.19] 2026-12-04 (`/new-solution` が、作成後に `MSBUILD_COMMON_DIR` とウォッチャーを質問する件 (R18 の再発) を直した。`SKILL.md` とスクリプトの変更)
 
 - **きっかけ:** `DsWpf1` の作成後に、セッションが、生成された `Directory.Build.props` (環境変数が要ると書いてある) を、自分で読み、「`MSBUILD_COMMON_DIR` は設定済みか・ウォッチャーは起動済みか」を質問した (選択肢の先頭は「設定済み、ウォッチャー起動済み」)。`SKILL.md` の 42 行目 (`MSBUILD_COMMON_DIR` は質問しない) と手順 6 (ウォッチャーは質問しない) に反する。同じ規則で、出る回と出ない回があった (`TfmWf1` では出なかった)。手順 6 には、環境変数のことが書かれていなかった。

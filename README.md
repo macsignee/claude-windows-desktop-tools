@@ -33,7 +33,7 @@ Claude Code (WSL)  ──trigger_*.flag──▶  Windows: watch_and_build.ps1 �
 
 | フォルダ | 内容 | 配布先 |
 |---|---|---|
-| [`skills/`](skills/) | Claude Code の Skill (15 個。→ 「2」) | `~/.claude/skills/` (WSL)、またはプロジェクトの `.claude/skills/` |
+| [`skills/`](skills/) | Claude Code の Skill (16 個。→ 「2」) | `~/.claude/skills/` (WSL)、またはプロジェクトの `.claude/skills/` |
 | [`rules/`](rules/) | ユーザー共通のコーディング規約 (7 つ。→ 「3」) | `~/.claude/rules/` (WSL)、またはプロジェクトの `.claude/rules/` |
 | [`templates/`](templates/) | 規約が参照する、設定ファイルのひな形 (→ 「3」) | `~/.claude/templates/` (WSL)、またはプロジェクトの `.claude/templates/` |
 | [`scripts/`](scripts/) | 規約が参照する道具 (→ 「3」) | `~/.claude/scripts/` (WSL)、またはプロジェクトの `.claude/scripts/` |
@@ -51,7 +51,7 @@ Claude Code (WSL)  ──trigger_*.flag──▶  Windows: watch_and_build.ps1 �
 
 ### 2-1. 早見
 
-Skill は 15 個ある。**スラッシュで打って起動するもの**と、**依頼文に合わせて Claude が選ぶもの**がある (→ 「2-2」)。
+Skill は 16 個ある。**スラッシュで打って起動するもの**と、**依頼文に合わせて Claude が選ぶもの**がある (→ 「2-2」)。
 
 - **`/new-solution`** (スラッシュ): ソリューションを 1 つ作る。
 - **`/new-solutions`** (スラッシュ): 種類違いの候補を、まとめて作って比べる。
@@ -68,6 +68,7 @@ Skill は 15 個ある。**スラッシュで打って起動するもの**と、
 - **`add-package`** (依頼文): NuGet・vcpkg・GitHub のソースで、ライブラリを足す。
 - **`vs-debug`** (依頼文): Visual Studio で、ソリューションを開く・前面に出す・ブレークポイントを置く・デバッグ実行する。VS の未保存の編集と、ぶつからないように、編集の前に確認する (→ 「2-8」)。
 - **`git-remote`** (依頼文): 「push して」「fetch して」。**Windows の `git.exe` を、ウォッチャーに実行させる** (認証は VS の Git と同じ。GitHub 以外のリモートでも通る)。強制 push・削除・pull・merge は、持たない。コミットは、WSL の `git` (ユーザーが頼んだとき)。
+- **`git-publish`** (依頼文): 「このフォルダを GitHub に上げて」。**フォルダを、新しいリポジトリにして、push するまで**を、1 回の依頼で行う (確認 → 計画を 1 回承認 → `git init -b main` → `.gitattributes` → コミット前の確認 → 最初のコミット → `gh repo create` (または `git remote add`) → `git-remote` で push)。可視性の既定は非公開。GitHub 版だけ (Azure DevOps は、まだない)。
 
 ### 2-2. 起動のしかた
 
@@ -236,6 +237,7 @@ Visual Studio (2022 / 2026) とは、次の 4 つの形でつながる。
   - スクリプト: `vs_once.sh <solution_dir> [--status] [--changes] [--break 相対パス:行] [--clear] [--reload] [--debug] [--inspect] [--output [行数]] [--step over|into|out [歩数]] [--continue] [--pause] [--eval "<式>"]`。`HOST_VERSION` 2.90.0 以降のウォッチャーが要る (`--inspect` / `--output` は 2.99.0 以降、`--step` / `--continue` / `--pause` / `--eval` は 2.101.0 以降)。
 - **VS と、同じ設定で、ビルドされる。** 生成するソリューションの `Directory.Build.props` / `.targets` は、薄い (共通の設定は、外の正本 `msbuild-common` を読む。→ 「3-2」)。VS で開いても、ウォッチャーでビルドしても、同じ設定になる。MFC のメインは、ウィザードの構成 (補助ファイル・`res\`・フィルターなど) に合わせてあり、VS のリソース ビューで、開ける (日本語の `.rc` は、UTF-8 (BOM 付き)・`#pragma code_page(65001)`)。
 - **Git を、VS と WSL の両方で操作するときの決まり (`rules/git-wsl.md`)。** 改行・文字コードは、`.gitattributes` (`* text=auto eol=crlf`) が決める。WSL の `git` は、`core.autocrlf false`・`core.fileMode false` にする。**VS が Git を操作している間は、WSL の `git` を動かさない** (`index.lock`)。WSL で `git switch` / `git restore` したら、VS で「すべて再読み込み」する。`git commit` は、ユーザーが頼んだときだけ。`/new-solution --check-git` が、状態を点検する。
+- **新しいリポジトリを作って push する (`git-publish`)。** フォルダを、GitHub の新しいリポジトリにして、push するまでを、1 回の依頼で行う。リモートの作成は WSL の `gh`、push は `git-remote` (Windows の `git.exe`)。`.gitattributes` は、最初のコミットの前に足す。コミット前に、空ファイル・ビルド出力・改行・`user.name` を確かめ、問題があれば止まって聞く。可視性の既定は非公開。
 
 ### 2-9. パッケージの追加
 
@@ -381,7 +383,7 @@ install/install.sh --rules-only --rules-dir <プロジェクト>/.claude/rules \
 | テスト先行と、テストの検査 | `test_guard` (`snapshot` / `check` / `audit`)、`ui_test_first_skill`、`fix_policy` |
 | 静的検査 | `mfc_check`、`mfc_lib`、`mfc_cobject_rules`、`mfc_screen_model`、`mfc_wizard_layout`、`mfc_sdi_wizard_look`・`mfc_mdi_wizard_look` (SDI・MDI の初期状態)、`mfc_app_commands`、`wpf_check`、`winforms_check`、`wpf_menu_note`、`ui_guideline_check` |
 | パッケージ | `package_once`、`cpp_pkg` |
-| Visual Studio・Git・MSBuild の共通設定 | `vs_once` (`vs-debug`)、`git_once` (`git-remote`)、`git_wsl_rule`、`msbuild_common`、`new_solution_common` |
+| Visual Studio・Git・MSBuild の共通設定 | `vs_once` (`vs-debug`)、`git_once` (`git-remote`)、`git_wsl_rule`、`git_publish_skill` (`git-publish`)、`msbuild_common`、`new_solution_common` |
 | 規約・道具・文書 | `rules_split`、`convert_utf8_bom`、`fix_cpp_encoding`、`skill_paths`、`usage_guide` (`docs/USAGE.md` と Skill の一覧のずれ)、`claude_md_size` (生成する `CLAUDE.md` の長さ。v2.105.0)、`token_report` (`tools/token_report.py`) |
 
 (各ファイルの名前は、`<名前>_test.sh`。)
