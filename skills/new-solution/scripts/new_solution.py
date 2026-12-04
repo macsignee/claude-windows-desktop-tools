@@ -3229,6 +3229,8 @@ def main():
             add_ui_tests_flaui(folder, a.dry_run, new=True)
         if a.spec:
             import_spec(a, folder)
+        if not a.dry_run:
+            print('次: ベースラインの確認へ、質問せずに進む。ウォッチャーの起動も、MSBUILD_COMMON_DIR も、確認しない (問題は WATCHER_NOT_RUNNING・ENV_ERROR で分かる。そのとき案内する)。')
 
 
 if __name__ == '__main__':

@@ -17,8 +17,12 @@ cs() { tr -d '\r' < "$1" | sed '1s/^\xef\xbb\xbf//'; }
 
 # ---------------------------------------------------------------- 層 + テスト
 D="$(mk WfApp)"
-python3 "$NS" "$D" --type winforms --layers data,logic --tests mstest >/dev/null; rc=$?
+python3 "$NS" "$D" --type winforms --layers data,logic --tests mstest >"$T/wf_out.txt"; rc=$?
 ok "full: rc=0" $([ $rc = 0 ] && echo 1 || echo 0)
+ok "full (R18): the output ends with the NEXT line: go to the baseline without asking about the watcher or MSBUILD_COMMON_DIR" "$([ "$(tail -1 "$T/wf_out.txt" | grep -c '^次: ベースラインの確認へ、質問せずに進む。.*MSBUILD_COMMON_DIR')" = 1 ] && echo 1 || echo 0)"
+DD="$(mk WfDry)"
+python3 "$NS" "$DD" --type winforms --layers data,logic --tests mstest --dry-run >"$T/wf_dry.txt" 2>&1
+ok "full (R18): the dry-run does not print the NEXT line" "$([ "$(grep -c '^次: ベースラインの確認へ' "$T/wf_dry.txt")" = 0 ] && echo 1 || echo 0)"
 ok "full: app + 2 layers + 2 test projects (the app is not tested)" "$(for p in WfApp DataLayer LogicLayer DataLayer.Tests LogicLayer.Tests; do [ -f "$D/$p/$p.csproj" ] || exit 1; done; [ ! -d "$D/WfApp.Tests" ] && echo 1 || echo 0)"
 ok "full: slnx has 5 projects, the app is the default startup" "$([ "$(grep -c '<Project Path=' "$D/WfApp.slnx")" = 5 ] && grep -q 'WfApp/WfApp.csproj" Id="[0-9a-f-]*" DefaultStartup="true"' "$D/WfApp.slnx" && echo 1 || echo 0)"
 ok "full: app is WinExe + UseWindowsForms + net10.0-windows, no UseWPF; layers are plain net10.0" "$(c="$D/WfApp/WfApp.csproj"; grep -q '<OutputType>WinExe' "$c" && grep -q '<UseWindowsForms>true' "$c" && grep -q 'net10.0-windows' "$c" && ! grep -q 'UseWPF' "$c" && ! grep -q 'UseWindowsForms\|windows\|UseWPF' "$D/LogicLayer/LogicLayer.csproj" "$D/DataLayer/DataLayer.csproj" && echo 1 || echo 0)"
