@@ -709,10 +709,10 @@ public partial class App : Application
         var viewModel = new MainViewModel();
 #if DEBUG
         // Debug のときだけ、環境変数 APP_FAKE_SCREENS で、画面ごとに、シナリオの初期状態を当てる (一覧にあるのに、アプリにない画面は、止める)。
-        // ScenarioSelector も、Debug のときだけ、コンパイルされる。
-        var scenarios = ScenarioSelector.ReadScenarios();
-        ScenarioSelector.ThrowIfUnknown(scenarios, "Main");
-        ScenarioSelector.ApplyMainScenario(scenarios, viewModel);
+        // DebugScenarios も、Debug のときだけ、コンパイルされる。
+        var scenarios = DebugScenarios.ReadScenarios();
+        DebugScenarios.ThrowIfUnknown(scenarios, "Main");
+        DebugScenarios.ApplyMainScenario(scenarios, viewModel);
 #endif
         var window = new MainWindow
         {{
@@ -1078,7 +1078,7 @@ public class RepositoryExceptionTests
 '''
 
 
-def scenario_selector_cs(ns, model_ns, model_type):
+def debug_scenarios_cs(ns, model_ns, model_type):
     """Fake (シナリオ) の切り替え。WinForms は model_type = IMainScreenModel、WPF は MainViewModel (どちらも、Name を設定できる)。"""
     usings = "\n".join(f"using {u};" for u in sorted({model_ns}))
     return f"""#if DEBUG
@@ -1091,7 +1091,7 @@ namespace {ns};
 /// UI テストが、起動の前に、環境変数を設定する。組み立てる場所 (Program.cs / App.xaml.cs) が、読んだ結果を、画面モデルに当てる。
 /// シナリオは、<b>本物の画面モデルに、初期状態を当てる</b> (状態の再現。誤りの表示など)。本物がまだない画面のつなぎは、
 /// 別に Fake の画面モデル (インターフェースを実装) を書き、ここで選ぶ。</summary>
-internal static class ScenarioSelector
+internal static class DebugScenarios
 {{
     /// <summary>シナリオを当てる画面と、そのシナリオ名 (空もある)。</summary>
     public static IReadOnlyDictionary<string, string> ReadScenarios()
@@ -1165,10 +1165,10 @@ internal static class Program
         var model = new MainScreenModel();
 #if DEBUG
         // Debug のときだけ、環境変数 APP_FAKE_SCREENS で、画面ごとに、シナリオの初期状態を当てる (一覧にあるのに、アプリにない画面は、止める)。
-        // ScenarioSelector も、Debug のときだけ、コンパイルされる。
-        var scenarios = ScenarioSelector.ReadScenarios();
-        ScenarioSelector.ThrowIfUnknown(scenarios, "Main");
-        ScenarioSelector.ApplyMainScenario(scenarios, model);
+        // DebugScenarios も、Debug のときだけ、コンパイルされる。
+        var scenarios = DebugScenarios.ReadScenarios();
+        DebugScenarios.ThrowIfUnknown(scenarios, "Main");
+        DebugScenarios.ApplyMainScenario(scenarios, model);
 #endif
         var form = new MainForm();
         form.Bind(model);
@@ -1395,7 +1395,7 @@ def winforms_app_files(name, ns, tfm, uses, presenter_ns, presenter_in_app):
     files = {
         f'{name}/{name}.csproj': csproj_winforms(tfm, ns, uses),
         f'{name}/Program.cs': program_cs(ns, [f'{ns}.Forms', presenter_ns]),
-        f'{name}/ScenarioSelector.cs': scenario_selector_cs(ns, presenter_ns, 'IMainScreenModel'),
+        f'{name}/DebugScenarios.cs': debug_scenarios_cs(ns, presenter_ns, 'IMainScreenModel'),
         f'{name}/Forms/MainForm.cs': main_form_cs(ns, presenter_ns),
         f'{name}/Forms/MainForm.Designer.cs': main_form_designer_cs(ns, name),
     }
@@ -1414,7 +1414,7 @@ def wpf_app_files(name, ns, tfm, uses, vm_in_app, vm_project=None):
         f'{name}/app.manifest': app_manifest(),
         f'{name}/App.xaml': app_xaml(ns),
         f'{name}/App.xaml.cs': app_xaml_cs(ns, vm_ns),
-        f'{name}/ScenarioSelector.cs': scenario_selector_cs(ns, vm_ns, 'MainViewModel'),
+        f'{name}/DebugScenarios.cs': debug_scenarios_cs(ns, vm_ns, 'MainViewModel'),
         f'{name}/Resources/Styles.xaml': styles_xaml(),
         f'{name}/Views/MainWindow.xaml': main_window_xaml(ns, name, vm_ns, None if vm_in_app else vm_project),
         f'{name}/Views/MainWindow.xaml.cs': main_window_cs(ns),

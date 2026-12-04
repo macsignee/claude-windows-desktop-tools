@@ -116,17 +116,26 @@ ok "Fake screens (PR C): WinForms sample has a [FakeScreen(\"Main\", \"NameEnter
 ok "Fake screens (v2.118.0): WinForms sample has a [FakeScreen(\"Main\", \"InvalidName\")] UI test for NameErrorLabel" "$(f="$T/WfUi/WfUi.UITests/MainWindowUiTests.cs"; grep -q 'FakeScreen("Main", "InvalidName")' "$f" && grep -q 'Find("NameErrorLabel")' "$f" && echo 1 || echo 0)"
 ok "Fake screens (PR C): MFC sample has a [FakeScreen(\"Main\", \"InvalidName\")] UI test for IDC_ERROR_TEXT (1004)" "$(f="$T/MfcUi/MfcUi.UITests/MainWindowUiTests.cs"; grep -q 'FakeScreen("Main", "InvalidName")' "$f" && grep -q 'Find("1004")' "$f" && echo 1 || echo 0)"
 python3 -I "$NS" "$T/WpfScn" --type wpf --layers data,logic,viewmodel --tests mstest --ui-tests flaui >/dev/null 2>&1
-ok "Fake screens (PR C): WPF sample has a [FakeScreen(\"Main\", \"InvalidName\")] UI test for NameErrorText, and ScenarioSelector.cs applies the scenario to the real ViewModel in App.xaml.cs" "$(f="$T/WpfScn/WpfScn.UITests/MainWindowUiTests.cs"; grep -q 'FakeScreen("Main", "InvalidName")' "$f" && grep -q 'Find("NameErrorText")' "$f" && grep -q 'ApplyMainScenario(scenarios, viewModel)' "$T/WpfScn/WpfScn/App.xaml.cs" && grep -q 'MainViewModel model' "$T/WpfScn/WpfScn/ScenarioSelector.cs" && echo 1 || echo 0)"
+ok "Fake screens (PR C): WPF sample has a [FakeScreen(\"Main\", \"InvalidName\")] UI test for NameErrorText, and DebugScenarios.cs applies the scenario to the real ViewModel in App.xaml.cs" "$(f="$T/WpfScn/WpfScn.UITests/MainWindowUiTests.cs"; grep -q 'FakeScreen("Main", "InvalidName")' "$f" && grep -q 'Find("NameErrorText")' "$f" && grep -q 'ApplyMainScenario(scenarios, viewModel)' "$T/WpfScn/WpfScn/App.xaml.cs" && grep -q 'MainViewModel model' "$T/WpfScn/WpfScn/DebugScenarios.cs" && echo 1 || echo 0)"
 
 # 既存のソリューション (v2.125.11 より前に作った。シナリオの切り替えのファイルが ScreenModelSelector.cs / .h) にも、シナリオの UI テストを足せる
 python3 -I "$NS" "$T/WpfOld" --type wpf --layers data,logic,viewmodel --tests mstest --ui-tests none >/dev/null 2>&1
-mv "$T/WpfOld/WpfOld/ScenarioSelector.cs" "$T/WpfOld/WpfOld/ScreenModelSelector.cs" 2>/dev/null
+mv "$T/WpfOld/WpfOld/DebugScenarios.cs" "$T/WpfOld/WpfOld/ScreenModelSelector.cs" 2>/dev/null
 python3 -I "$UI" "$T/WpfOld" >/dev/null 2>&1
 ok "old name (ScreenModelSelector.cs): WPF solution still gets the [FakeScreen] scenario UI test" "$(grep -q 'FakeScreen("Main", "InvalidName")' "$T/WpfOld/WpfOld.UITests/MainWindowUiTests.cs" 2>/dev/null && echo 1 || echo 0)"
 python3 -I "$NS" "$T/WfOld" --type winforms --layers data,logic --tests mstest --ui-tests none >/dev/null 2>&1
-mv "$T/WfOld/WfOld/ScenarioSelector.cs" "$T/WfOld/WfOld/ScreenModelSelector.cs" 2>/dev/null
+mv "$T/WfOld/WfOld/DebugScenarios.cs" "$T/WfOld/WfOld/ScreenModelSelector.cs" 2>/dev/null
 python3 -I "$UI" "$T/WfOld" >/dev/null 2>&1
 ok "old name (ScreenModelSelector.cs): WinForms solution still gets the [FakeScreen] scenario UI test" "$(grep -q 'FakeScreen("Main"' "$T/WfOld/WfOld.UITests/MainWindowUiTests.cs" 2>/dev/null && echo 1 || echo 0)"
+# v2.125.11〜16 に作ったソリューション (ファイルが ScenarioSelector.cs / .h) にも
+python3 -I "$NS" "$T/WpfMid" --type wpf --layers data,logic,viewmodel --tests mstest --ui-tests none >/dev/null 2>&1
+mv "$T/WpfMid/WpfMid/DebugScenarios.cs" "$T/WpfMid/WpfMid/ScenarioSelector.cs" 2>/dev/null
+python3 -I "$UI" "$T/WpfMid" >/dev/null 2>&1
+ok "middle name (ScenarioSelector.cs, v2.125.11-16): WPF solution still gets the [FakeScreen] scenario UI test" "$(grep -q 'FakeScreen("Main", "InvalidName")' "$T/WpfMid/WpfMid.UITests/MainWindowUiTests.cs" 2>/dev/null && echo 1 || echo 0)"
+python3 -I "$NS" "$T/WfMid" --type winforms --layers data,logic --tests mstest --ui-tests none >/dev/null 2>&1
+mv "$T/WfMid/WfMid/DebugScenarios.cs" "$T/WfMid/WfMid/ScenarioSelector.cs" 2>/dev/null
+python3 -I "$UI" "$T/WfMid" >/dev/null 2>&1
+ok "middle name (ScenarioSelector.cs, v2.125.11-16): WinForms solution still gets the [FakeScreen] scenario UI test" "$(grep -q 'FakeScreen("Main"' "$T/WfMid/WfMid.UITests/MainWindowUiTests.cs" 2>/dev/null && echo 1 || echo 0)"
 
 # uitest.settings: UI テストの既定 (ウォッチャーが読む)。WPF は visible (WPF のメニューは別のデスクトップで開かない)、それ以外は separate
 sv() { sed 's/\r$//; s/^\xEF\xBB\xBF//; s/#.*$//' "$1" | grep -E '^[[:space:]]*desktop[[:space:]]*=' | tr -d ' \n'; }

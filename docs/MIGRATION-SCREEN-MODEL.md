@@ -44,7 +44,7 @@
 
 - `winforms-check` (WFL001〜WFL005): 画面モデルが WinForms の型を使っていないこと (WFL001・WFL002)、層の参照の向き (WFL003)、Form・Presenter がリポジトリを直接使っていないこと (WFL004・WFL005) を確かめる。画面モデルは、リポジトリを呼んでよい (WFL005 の対象外)。
 - UI テスト (FlaUI): 文言と `Name` を変えていなければ、そのまま通る。通らないときは、`Render()` の更新漏れ (通知を出し忘れたプロパティ) を疑う。
-- 画面モデルの検査・失敗の表示を足すときは、`ui-test-first` (誤りの文章を出す UI テスト)、状態の再現は `APP_FAKE_SCREENS` (`ScenarioSelector` に、シナリオを足す)。
+- 画面モデルの検査・失敗の表示を足すときは、`ui-test-first` (誤りの文章を出す UI テスト)、状態の再現は `APP_FAKE_SCREENS` (`DebugScenarios` に、シナリオを足す)。
 
 ## 5. WPF・MFC
 
