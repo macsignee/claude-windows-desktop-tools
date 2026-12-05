@@ -17,5 +17,9 @@ ok "ui-test-first: 順序 (画面モデルの単体テスト → スタブで Re
 ok "ui-test-first: View の本体を UI テストより先に書かない。画面モデルの実装をその単体テストより先に書かない。Fake の画面モデルは作らない" "$([ "$(has "$U" 'View の本体 (動作) を、UI テストより先に書かない')" = 1 ] && [ "$(has "$U" '画面モデルの実装を、その単体テストより先に書かない')" = 1 ] && [ "$(has "$U" 'Fake の画面モデルは作らない')" = 1 ] && echo 1 || echo 0)"
 ok "ui-test-first: 最初の実行が PASSED なら Red ではない。基準を作らずに手順を戻す" "$([ "$(has "$U" '最初の実行が `PASSED` なら、Red ではない')" = 1 ] || [ "$(has "$U" '最初の実行が `PASSED` なら Red ではない')" = 1 ] && echo 1 || echo 0)"
 ok "cpp-test-first は 23KB 以下 (いま $(wc -c < "$C") バイト)、ui-test-first は 23KB 以下 (いま $(wc -c < "$U") バイト)" "$([ "$(wc -c < "$C")" -le 23552 ] && [ "$(wc -c < "$U")" -le 23552 ] && echo 1 || echo 0)"
+D="$ROOT/skills/ui-test-first/references/dialogs.md"
+ok "dialogs.md: モードレスは、連続操作のシナリオテストを、1 つのテストに Step でまとめる。1 操作ごとにテストを分けない" "$([ "$(has "$D" '連続操作のシナリオテストを、必ず含める')" = 1 ] && [ "$(has "$D" '1 操作ごとにテストを分けない')" = 1 ] && [ "$(has "$D" 'Step("説明"')" = 1 ] && echo 1 || echo 0)"
+ok "dialogs.md: 失敗したらステップ名が出る。アプリは後始末で閉じられる (ユーザーが手で閉じなくてよい)" "$([ "$(has "$D" 'ステップ名が、メッセージの先頭と')" = 1 ] && [ "$(has "$D" 'ユーザーが、手で閉じなくてよい')" = 1 ] && echo 1 || echo 0)"
+ok "ui-test-first SKILL.md: モードレスは Step で連続操作のシナリオ (dialogs.md への案内)" "$(has "$U" 'モードレスは、連続操作のシナリオテストを、1 つのテストに `Step` でまとめる')"
 echo "PASS=$pass FAIL=$fail"
 [ "$fail" = 0 ]
