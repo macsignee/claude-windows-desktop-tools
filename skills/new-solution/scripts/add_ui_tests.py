@@ -132,6 +132,25 @@ public abstract class UiTestBase
     /// window を渡すと、そのウィンドウ (OpenModal が返した、ダイアログなど) を撮る。省略すると、メインウィンドウ。</summary>
     protected void Snap(string name, Window? window = null) => Screenshots.Save(window ?? MainWindow, name);
 
+    /// <summary>連続操作のシナリオ (1 つのテストの中で、アプリを起動したまま、操作を続ける) の、1 ステップ。ステップ名を ui-trace.txt に残す。
+    /// 失敗したら、ステップ名を失敗メッセージの先頭に付け、そのときの画面を残して、テストを失敗にする (どのステップで落ちたかが、すぐ分かる)。
+    /// 例: Step("線色を赤にする", () => { ... }); Step("再び開いても、赤のまま", () => Assert.AreEqual("赤", ...));
+    /// モードレスのダイアログのように、操作の連なり (開いたまま、続けて操作する) を確かめたいときに使う。1 操作ごとにテストを分けない。</summary>
+    protected void Step(string name, Action action)
+    {
+        UiTrace.Write($"step: {name}");
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is not AssertInconclusiveException)
+        {
+            UiTrace.Write($"step FAILED: {name}: {ex.GetType().Name}: {ex.Message}");
+            try { Screenshots.Save(MainWindow, $"{TestContext.TestName}-step-{name}"); } catch (Exception) { /* 画面の保存の失敗で、失敗の理由を隠さない */ }
+            throw new AssertFailedException($"ステップ「{name}」で失敗: {ex.Message}", ex);
+        }
+    }
+
     /// <summary>アプリが使う Model (リポジトリなど。データベース・API の違いを隠すもの) を、Fake (メモリ上の実装) にするか、本物にするか。
     /// 環境変数 UITEST_MODEL (fake / real) > uitest.settings の model= > fake (既定)。StartApp が、環境変数 APP_MODEL として、アプリに渡す
     /// (アプリの、組み立てる場所 (App.xaml.cs / Program.cs) が読む。読まないアプリには、影響しない)。</summary>

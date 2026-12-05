@@ -2,6 +2,16 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.126.4] 2026-12-05 (`ui-test-first`: モードレスのダイアログは、連続操作のシナリオテストを書く。`UiTestBase` に `Step` を追加)
+
+- **きっかけ:** デモの稽古 1 回目 (`DemoShapeEditor`)。ダイアログの UI テストが、7 件とも 1 操作だけで、テストごとにアプリを起動・終了していた (`UiTestBase` は、テストごとに起動・終了する)。モードレスの価値 (開いたまま、続けて操作できる) を、確かめられない。
+- **直したこと:**
+  1. **`UiTestBase` に `Step(string name, Action action)` を追加** (`add_ui_tests.py` のひな形。WPF・WinForms・MFC 共通)。ステップ名を `ui-trace.txt` に残し、失敗したら、`step FAILED:` の記録と、そのときの画面 (`<テスト名>-step-<ステップ名>`) を残して、メッセージの先頭にステップ名を付けた `AssertFailedException` を投げる。
+  2. **`references/dialogs.md` (モードレス) に規則を追加:** 連続操作のシナリオテストを必ず含める。1 つのテストの中で、アプリを起動したまま、`Step` で操作を順に続ける。1 操作ごとにテストを分けない。1 操作だけの小さなテストは、別に残してよい。失敗しても、アプリは、後始末で閉じられる (ユーザーが手で閉じなくてよい)。`SKILL.md` に、案内を 1 行足した。
+- **すでにある `<アプリ名>.UITests` には:** `python3 <Skill群>/new-solution/scripts/add_ui_tests.py "$SLN_DIR" --refresh-support-files --app <アプリ名>` で、`UiTestBase.cs` を新しくする (`Step` が入る)。
+- **変えないこと:** テストごとの起動・終了 (`[TestInitialize]` / `[TestCleanup]`)、`--attach`、`--preview`、ウォッチャー。クラスの間でアプリを共有する案は、見送り (テスト間の状態が残り、順序への依存が出るため)。
+- **テスト:** `tests/ui_tests_gen_test.sh` に 1 件 (192 → 193)、`tests/red_first_rule_test.sh` に 3 件 (7 → 10)。いずれも文書・生成物の文字列の検査。**生成した C# を、実際にビルドしては、いない** (実機の確認が要る: `--refresh-support-files` のあと、UITests をビルド)。
+
 ## [2.126.3] 2026-12-05 (`cpp-test-first`・`ui-test-first`: 実装より先に Red (FAILED) を確認する規則を、強くした。本物の画面モデルを作る流れを明記)
 
 - **きっかけ:** デモの稽古 1 回目 (`DemoShapeEditor`)。演者側の記録の時刻を読むと、画面モデルの**実装**を、その単体テストより先に書き、最初の実行が `PASSED` (13 件。Red なし)。View (ダイアログ) も、UI テストより先に書いた。`test_guard.py snapshot` も、Red の確認なしに実行された。手順は、もともと「スタブ → Red → 実装」と書いてあったが、守られなかった。
