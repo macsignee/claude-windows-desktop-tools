@@ -47,7 +47,7 @@
 
 ## 場面 1: `/new-solution` (4 分)
 
-**打つもの:** `DEMO-PREP.md` の「要件 M」(引数 + miniCad の説明)。引数は `--type mfc --layers data,logic --tests gtest --ui-tests flaui`。
+**打つもの:** `DEMO-PREP.md` の「要件 M」。**2 通に分ける。** 1 通目は、`/new-solution --type mfc --layers data,logic --tests gtest --ui-tests flaui` の 1 行だけ (**手で打つ。貼らない。説明文や日本語のメモを、同じ行に続けない**。続けると、最後の引数の値に混ざる)。2 通目は、`--dry-run` の案が出たあとに、miniCad の説明を貼る (または、質問に答える)。
 
 (引数は、案を示す前に、`--dry-run` で検査される。仕様書はないので、`--spec` は付けない。)
 
