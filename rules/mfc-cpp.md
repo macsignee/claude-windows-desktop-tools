@@ -71,6 +71,9 @@ paths:
 - **CObject 派生のクラスには、`DECLARE_DYNAMIC` / `DECLARE_DYNCREATE` / `DECLARE_SERIAL` のどれかを書く** (宣言に、マクロがないクラスは、実行時のクラス情報が、基底クラスのものになり、正しい宣言ではない)。`.cpp` に、対応する `IMPLEMENT_DYNAMIC` / `IMPLEMENT_DYNCREATE` / `IMPLEMENT_SERIAL` を書く。**例外: `CWinApp` / `CWinThread` 派生** (アプリケーション・スレッドのクラス。ウィザードも、マクロを書かない)。
 - (`mfc-check` の NSP001 / DEC001 が検査する。どちらも warning。)
 
+## 層と GUI
+- **ロジック層・データ層 (DLL・ライブラリ) に、GUI の型・関数 (`AfxMessageBox`・`MessageBox`・`CWnd` 派生・ダイアログ・`CFileDialog`) を置かない。** 無人のテスト (`build-test-loop`) が、ダイアログで止まる。失敗は、結果 (`bool`・文字列) で返し、表示は UI 層 (View・ダイアログ・`SampleDoc`) が行う。`mfc-check` の `LAY001` (error) が検査する。
+
 ## 画面モデルと MFC のダイアログ
 画面モデルの考え方は、WPF (ViewModel)・WinForms と共通 (契約は、`winforms-view-model.md` の 2 章。MFC では、**役割の名前を `ScreenModel` と呼ぶ**)。Document/View は、対象外 (ただし、`CFormView` は、例外的に Document/View なので、更新の経路の表に載せる)。**SDI・MDI のメインのビュー (`CView`) だけが、画面モデルの例外。SDI・MDI のアプリでも、ダイアログ・`CFormView`・画面 DLL は、画面モデルで作る。業務の規則は、View・Document に書かず、ロジック層に置く。****共通部品 (`Observable`、`ValidationError`、`RepositoryException` (文章は `GetText()`)、`ToCString` / `ToWString` など) は、`add_ui_host.py` が生成する** (画面モデルは、ヘッダーだけ。ロジック層があればそこに、なければ UI DLL に置く)。
 
