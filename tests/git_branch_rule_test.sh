@@ -26,7 +26,7 @@ C4="$(gen dll --type csharp-dll --layers none --tests none)"
 for pair in "C++:$C1" "WPF:$C2" "WinForms:$C3" "C# DLL:$C4"; do
     label="${pair%%:*}"; f="${pair#*:}"
     ok "$label の CLAUDE.md: ブランチと PR の節がある (git のリポジトリのときの条件つき)" "$([ -f "$f" ] && all1 "$(has "$f" '## ブランチと PR (git のリポジトリのとき)')$(has "$f" 'git switch -c <種別>/<名前>')$(has "$f" '`main` へ直接コミットしない')" || echo 0)"
-    ok "$label の CLAUDE.md: PR は作らない・PR.md・再読み込みの案内" "$([ -f "$f" ] && all1 "$(has "$f" 'PR は作らない')$(has "$f" '`PR.md`')$(has "$f" 'すべて再読み込み')$(has "$f" 'git log main..HEAD')$(has "$f" 'git diff main...HEAD --stat')$(has "$f" '.git/info/exclude')" || echo 0)"
+    ok "$label の CLAUDE.md: PR.md・再読み込みの案内" "$([ -f "$f" ] && all1 "$(has "$f" '1 行目がタイトル')$(has "$f" '`PR.md`')$(has "$f" 'すべて再読み込み')$(has "$f" 'git log main..HEAD')$(has "$f" 'git diff main...HEAD --stat')$(has "$f" '.git/info/exclude')$(has "$f" '「PR を作って」と頼まれたら')$(has "$f" 'gh pr create --base main')$(has "$f" 'api.github.com')$(has "$f" 'マージしない')" || echo 0)"
     ok "$label の CLAUDE.md: 既存の規則 (コミットは指示があるときだけ・git-wsl.md) が残っている" "$([ -f "$f" ] && all1 "$(has "$f" '`git commit` / `git push` は、ユーザーの指示があるときだけ。')$(has "$f" 'git-wsl.md')" || echo 0)"
 done
 
@@ -51,7 +51,8 @@ python3 "$NS" "$T/keep" --type console --layers none --tests none >/dev/null 2>&
 ok "既存の CLAUDE.md は、上書きしない (節は入らない)" "$([ "$(head -n 1 "$T/keep/CLAUDE.md")" = '# CLAUDE.md (keep)' ] && [ "$(has "$T/keep/CLAUDE.md" 'ブランチと PR')" = 0 ] && echo 1 || echo 0)"
 
 # 6. USAGE.md
-ok "USAGE.md: Windows で PR を作る手順 (gh auth status・gh pr create・まだ実機で確かめていない旨)" "$(all1 "$(has "$ROOT/docs/USAGE.md" 'ブランチを切って、PR の説明を Claude に書かせ、Windows で PR を作る')$(has "$ROOT/docs/USAGE.md" 'gh auth status')$(has "$ROOT/docs/USAGE.md" 'gh pr create --base main')$(has "$ROOT/docs/USAGE.md" '実機で実行して確かめていません')")"
+ok "USAGE.md: WSL の gh で PR を作る手順 (gh auth status・gh pr create・allowed_domains・Windows の gh は使わない・5.1 の文字化け)" "$(all1 "$(has "$ROOT/docs/USAGE.md" 'ブランチを切って、PR の説明を Claude に書かせ、PR を作らせる')$(has "$ROOT/docs/USAGE.md" 'gh auth status')$(has "$ROOT/docs/USAGE.md" 'gh pr create --base main')$(has "$ROOT/docs/USAGE.md" '`api.github.com`')$(has "$ROOT/docs/USAGE.md" 'Windows の PowerShell の `gh` は、使いません')$(has "$ROOT/docs/USAGE.md" '日本語が化ける')$(has "$ROOT/docs/USAGE.md" '実機で確認済み')")"
+ok "rules/git-wsl.md: PR の作成は WSL の gh (マージはユーザー)" "$(all1 "$(has "$ROOT/rules/git-wsl.md" 'PR の作成は、頼まれたときだけ、WSL の `gh` で行う')$(has "$ROOT/rules/git-wsl.md" 'pull・merge・rebase・マージは、ユーザー (VS)')$(has "$ROOT/rules/git-wsl.md" '`api.github.com`')")"
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = 0 ]

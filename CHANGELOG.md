@@ -2,6 +2,17 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.128.0] 2026-12-07 (`new-solution`・`rules/git-wsl.md`・`docs/USAGE.md`: PR の作成を、Windows の `gh` (ユーザー) から、WSL の `gh` (「PR を作って」と頼んだとき、Claude) に変えた)
+
+- **きっかけ:** `docs/USAGE.md` の `gh pr create` (PowerShell) を実機で確かめた。(1) このマシンの Windows には `gh` が入っていなかった。(2) Windows PowerShell 5.1 は、BOM なしの `PR.md` を `Get-Content` で読むと、日本語が化ける (`-Encoding UTF8` を付ければ読める)。(3) 一方、WSL の `gh` は、`allowed_domains` (`github.com` と `api.github.com`) を付ければ、サンドボックスから GitHub に届き、日本語のタイトルと本文が化けずに PR になった (使い捨ての PR で確認。閉じた)。PR の作成は、作業フォルダを書き換えないので、ユーザーの操作にする理由がない。
+- **変えたこと:**
+  1. **生成する `CLAUDE.md` のひな形 (`BRANCH_RULE`):** 「PR は作らない」を外し、「「PR を作って」と頼まれたら、`git-remote` で push 済みを確かめ、WSL の `gh` で作る (`gh pr create --base main --title "$(head -n1 PR.md)" --body "$(tail -n +2 PR.md)"`)。マージしない」を足した。文字数の上限 (700) に収めるため、ほかの行を少し詰めた (意味は同じ)。
+  2. **`rules/git-wsl.md`:** 「pull・merge・rebase・PR・マージは、ユーザー」から PR を外し、「PR の作成は、頼まれたときだけ、WSL の `gh` で行う」の項を足した。
+  3. **`docs/USAGE.md`:** 「Windows で PR を作る」の段落を、WSL の `gh` の手順に書き換えた。Windows の `gh` は、使わない旨と、5.1 の文字化けの理由を書いた。
+- **テスト:** `tests/git_branch_rule_test.sh` (20 件)。ひな形の新しい行・`rules/git-wsl.md`・`docs/USAGE.md` の文言を検査する。
+- **既存のプロジェクトには、入らない** (`CLAUDE.md` は、すでにあれば上書きしない)。`rules/git-wsl.md` は、配布すれば効く。
+- **変えないこと:** `PR.md` の書き方・`.gitignore`・`git-remote` の挙動。PR のマージ (ユーザー)。
+
 ## [2.127.3] 2026-12-07 (`new-solution`・`rules/mfc-cpp.md`: 「ロジック層・データ層に GUI を置かない」の規則を足した。デモの台本 (場面 3) を、`cpp-test-first` の実際の動きに合わせた)
 
 - **きっかけ:** デモの稽古の場面 4。演者が、ロジック層 (`ShapeListModel`) に `AfxMessageBox` を置く計画を立て、そのまま実装した。無人のテストが、ダイアログで止まった。`mfc-check` の `LAY001` が、実装のあとに検出して、直った (`HANDOFF-2026-12-07.md` の第 3 節の 5)。
