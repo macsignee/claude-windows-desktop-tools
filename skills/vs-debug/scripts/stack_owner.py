@@ -174,7 +174,11 @@ def defined_in_sources(root, name, cache=None):
         cache = {}
     if "texts" not in cache:
         cache["texts"] = [_strip_comments(_read(p)) for p in _walk(root, _SRC_EXTS)]
-    pat = re.compile(r"^[ \t]*(?:template\s*<[^>]*>\s*)?(?:[A-Za-z_][\w:<>,*&~ \t]*?[ \t*&]+)?" + re.escape(name)
+    # フレームの関数名は、名前空間つき (MiniCad::Cls::Fn)。ソースの定義は、namespace MiniCad { ... } の中で、Cls::Fn と書くことが多い。
+    # 先頭の名前空間を 1 つずつ外した名前 (クラス名::関数名 までは残す) も、探す。
+    parts = name.split("::")
+    alts = [re.escape("::".join(parts[i:])) for i in range(0, max(len(parts) - 1, 1))]
+    pat = re.compile(r"^[ \t]*(?:template\s*<[^>]*>\s*)?(?:[A-Za-z_][\w:<>,*&~ \t]*?[ \t*&]+)?(?:" + "|".join(alts) + ")"
                      + r"[ \t]*\([^;{}]*\)[ \t\r\n]*(?:(?:const|noexcept|override|final|volatile)[ \t\r\n]*)*[{:]", re.M)
     return any(pat.search(t) for t in cache["texts"])
 

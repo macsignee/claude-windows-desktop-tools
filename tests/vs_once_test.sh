@@ -45,6 +45,12 @@ printf '// only a comment\n' >> "$G/a.cpp"
 printf '{\n}\n' >> "$G/new.cpp"
 out="$(python3 -I "$CL" "$G")"
 ok "changed_lines: comment-only / brace-only additions give no breakpoint" "$([ -z "$out" ] && echo 1 || echo 0)"
+# v2.127.1: 単独の namespace 行 (名前なし・波かっこが次の行) は、実行されないので、選ばない。次のコードの行を選ぶ
+git_ add -A >/dev/null; git_ commit -qm third
+printf 'namespace\n{\n    int h()\n    {\n        return 4;\n    }\n}\n' >> "$G/a.cpp"
+out="$(python3 -I "$CL" "$G")"
+ok "changed_lines: a bare 'namespace' line is not chosen (v2.127.1)" "$(grep -q '^a.cpp:12$' <<<"$out" && echo 0 || echo 1)"
+ok "changed_lines: the first code line after it is chosen instead (int h())" "$(grep -qx 'a.cpp:14' <<<"$out" && echo 1 || echo 0)"
 python3 -I "$CL" "$T" >"$T/o.txt" 2>&1; rc=$?
 ok "changed_lines: not a git repository -> NOT_A_REPO rc=3" "$([ $rc = 3 ] && grep -qx NOT_A_REPO "$T/o.txt" && echo 1 || echo 0)"
 python3 -I "$CL" >/dev/null 2>&1; rc=$?

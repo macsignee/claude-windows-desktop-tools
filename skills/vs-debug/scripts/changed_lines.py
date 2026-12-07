@@ -37,6 +37,8 @@ def is_code(line):
         return False
     if t.startswith(SKIP_PREFIX):
         return False
+    if t == "namespace":   # 波かっこが次の行にある、名前なし (または名前だけ別行) の宣言。実行されない行
+        return False
     if re.fullmatch(r"(public|private|protected|case .*|default)\s*:", t):
         return False
     if DECL_RE.match(t):

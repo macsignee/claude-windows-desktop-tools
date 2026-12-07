@@ -223,6 +223,14 @@ check("I2: a vendored project under 3rdparty does not make a copied DLL ours", n
 check("I2: a source under 3rdparty / deps / extern / submodules is external code -> ext", all(so.classify("c:\\ws\\sln\\%s\\x.cpp" % d, "", SD) == "ext" for d in ("3rdparty", "deps", "extern", "submodules")))
 check("M3: a bare module name is never claimed as ours", nf2("Dlg::Go", "App.exe") == "unknown")
 check("M3: without a solution dir nothing is ours", nf2("Dlg::Go", APPEXE, None) == "unknown")
+# v2.127.1: 名前空間つきのフレーム名 (MiniCad::Cls::Fn) と、namespace MiniCad { void Cls::Fn() } の定義
+w2("Ns/Ns.vcxproj", "<Project/>")
+w2("Ns/Model.cpp", '#include "pch.h"\nnamespace Ns\n{\n    void Model::SetWidth(int value)\n    {\n    }\n\n    namespace Inner\n    {\n        int Deep::Calc() const\n        {\n            return 1;\n        }\n    }\n}\n')
+NSEXE = r"C:\ws\Sln\x64\Debug\Ns.dll"
+check("v2.127.1: Ns::Model::SetWidth is defined as `Model::SetWidth` inside `namespace Ns { }` -> ours", nf2("Ns::Model::SetWidth", NSEXE) == "ours")
+check("v2.127.1: two namespaces (Ns::Inner::Deep::Calc) are stripped one by one -> ours", nf2("Ns::Inner::Deep::Calc", NSEXE) == "ours")
+check("v2.127.1: a different class under the same namespace (Ns::Other::SetWidth) is still not ours", nf2("Ns::Other::SetWidth", NSEXE) == "unknown")
+check("v2.127.1: a name that is only a namespace plus a function (Ns::Free) is not matched by stripping to a bare function", nf2("Ns::Free", NSEXE) == "unknown")
 
 # I1: STOPPED のファイルを、別のモジュールのフレームに割り当てない
 I1 = ["STACK: #0 Process [module=C:\\ws\\Sln\\x64\\Debug\\ExtDll.dll]", "STACK: #1 Process [module=C:\\ws\\Sln\\x64\\Debug\\App.exe]",
