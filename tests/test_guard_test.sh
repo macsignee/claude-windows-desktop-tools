@@ -309,8 +309,8 @@ expect "SetUp の変更 (review)" "TMG011" 0
 # ---------------------------------------------------------------- 基準の更新 (承認)・終了コード・出力
 fresh; rep "$CS" "Assert.AreEqual(\"A\", _c.Name);" "Assert.AreNotEqual(\"B\", _c.Name);"; run
 ok "(前提) 弱めた → error" "$([ "$rc" = 1 ] && echo 1 || echo 0)"
-python3 -I "$S" snapshot "$D" >/dev/null; run
-ok "承認 → snapshot のやり直し → 指摘なし" "$([ "$rc" = 0 ] && [ "$(hasnt "$out" TMG)" = 1 ] && echo 1 || echo 0)"
+python3 -I "$S" snapshot "$D" --approved >/dev/null; run
+ok "承認 → snapshot --approved のやり直し → 指摘なし" "$([ "$rc" = 0 ] && [ "$(hasnt "$out" TMG)" = 1 ] && echo 1 || echo 0)"
 
 fresh; rep "$CS" "Assert.AreEqual(\"A\", _c.Name);" "Assert.AreNotEqual(\"B\", _c.Name);"
 python3 -I "$S" check "$D" --json "$T/out.json" >/dev/null
@@ -327,7 +327,7 @@ ok "--max-lines: 省略の行が出る" "$(has "$out" "行を省略")"
 
 fresh; rep "$CS" "Assert.AreEqual(\"A\", _c.Name);" "Assert.AreNotEqual(\"B\", _c.Name);"; run
 ok "出力の先頭は、要約の 1 行" "$(head -n1 <<<"$out" | grep -qE '^test_guard: error [0-9]+ / warning [0-9]+ / review [0-9]+' && echo 1 || echo 0)"
-ok "error があると、取るべき行動を出す" "$(has "$out" "snapshot をやり直す")"
+ok "error があると、取るべき行動を出す (snapshot --approved)" "$(has "$out" "snapshot --approved")"
 
 E="$T/empty"; mkdir -p "$E"
 out=$(python3 -I "$S" check "$E" 2>&1); rc=$?
@@ -338,6 +338,34 @@ out=$(python3 -I "$S" check "$T/no_such_dir" 2>&1); rc=$?
 ok "フォルダがない: rc=2" "$([ "$rc" = 2 ] && echo 1 || echo 0)"
 python3 -I "$S" bogus "$E" >/dev/null 2>&1; rc=$?
 ok "不正なモード: rc=2" "$([ "$rc" = 2 ] && echo 1 || echo 0)"
+
+# --- v2.127.2: snapshot は、基準があるとき、先に比べる。error があれば断る (黙って基準を取り直して、error を通さない)
+fresh; rep "$CS" "Assert.AreEqual(\"A\", _c.Name);" "Assert.AreNotEqual(\"B\", _c.Name);"
+cp "$D/.claude-logs/test_guard_base/manifest.json" "$T/manifest.before"
+out=$(python3 -I "$S" snapshot "$D" 2>&1); rc=$?
+ok "snapshot: error があり、--approved がない → rc=4 で断る" "$([ "$rc" = 4 ] && [ "$(has "$out" "snapshot を断った")" = 1 ] && echo 1 || echo 0)"
+ok "snapshot: 断るとき、error の行 (TMG005) と、確認の指示を出す" "$([ "$(has "$out" "TMG005")" = 1 ] && [ "$(has "$out" "止まって、ユーザーに確認する")" = 1 ] && echo 1 || echo 0)"
+ok "snapshot: 断ったら、基準は、そのまま (manifest が同じ)" "$(cmp -s "$D/.claude-logs/test_guard_base/manifest.json" "$T/manifest.before" && echo 1 || echo 0)"
+run
+ok "snapshot: 断ったあとも、check は、error のまま (基準が取り直されていない)" "$([ "$rc" = 1 ] && echo 1 || echo 0)"
+out=$(python3 -I "$S" snapshot "$D" --approved 2>&1); rc=$?
+ok "snapshot --approved: rc=0 で、基準を作り直す。出力に、承認つき・error の件数" "$([ "$rc" = 0 ] && [ "$(has "$out" "承認つき")" = 1 ] && [ "$(has "$out" "error 1 件")" = 1 ] && echo 1 || echo 0)"
+run
+ok "snapshot --approved のあと: check は、指摘なし" "$([ "$rc" = 0 ] && [ "$(hasnt "$out" TMG)" = 1 ] && echo 1 || echo 0)"
+fresh; rep "$CS" "Assert.AreEqual(\"A\", _c.Name);" "Assert.AreEqual(\"A\", _c.Name); // 書き足したコメントだけ"
+out=$(python3 -I "$S" snapshot "$D" 2>&1); rc=$?
+ok "snapshot: error がなければ、--approved なしで、通る (rc=0。承認つきの表示も出ない)" "$([ "$rc" = 0 ] && [ "$(hasnt "$out" "承認つき")" = 1 ] && echo 1 || echo 0)"
+fresh; python3 -I "$S" snapshot "$D" --approved >/dev/null; rc=$?
+ok "snapshot --approved: error がなくても、付けて、通る (rc=0)" "$([ "$rc" = 0 ] && echo 1 || echo 0)"
+E2="$T/nobase"; cp -r "$BASE" "$E2"
+python3 -I "$S" snapshot "$E2" >/dev/null; rc=$?
+ok "snapshot: 基準がない (最初の snapshot) → --approved なしで、通る (rc=0)" "$([ "$rc" = 0 ] && [ -f "$E2/.claude-logs/test_guard_base/manifest.json" ] && echo 1 || echo 0)"
+n=$((n+1)); D="$T/case$n"; cp -r "$BASE" "$D"; python3 -I "$S" snapshot "$D" >/dev/null
+rm -f "$D/$CS"
+out=$(python3 -I "$S" snapshot "$D" 2>&1); rc=$?
+ok "snapshot: テストファイルごと消えた (TMG001) ときも、断る (rc=4)" "$([ "$rc" = 4 ] && [ "$(has "$out" "TMG001")" = 1 ] && echo 1 || echo 0)"
+out=$(bash "$ROOT/skills/build-test-loop/scripts/test_guard_note.sh" "$D")
+ok "note: error のとき、承認なしに snapshot を取り直さない旨を出す" "$([ "$(has "$out" "承認なしに、snapshot を取り直さない")" = 1 ] && echo 1 || echo 0)"
 
 # 検査は、読み取りだけ: check は、テストファイルを変えない
 fresh; h1=$(cat "$D/$CS" "$D/$CPP" | sha1sum); python3 -I "$S" check "$D" >/dev/null; h2=$(cat "$D/$CS" "$D/$CPP" | sha1sum)

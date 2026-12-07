@@ -89,7 +89,7 @@ bash <このSkillのフォルダ>/scripts/build_test_once.sh "$SLN_DIR" 300
 6. 修正時はファイルの文字コード (UTF-8 BOM の有無など) と改行コードを変えない。無関係なリファクタリングはしない。
 
 ## テストの改変の検査 (`test_guard.py`): 「止めどき」5 の、テスト側の禁止事項を、機械で確かめる
-Red を確認したら `python3 -I <Skill群>/build-test-loop/scripts/test_guard.py snapshot "$SLN_DIR"` (基準。ユーザーがテストの変更を承認したときだけ、やり直す)。修正のあとと報告の前に `... check "$SLN_DIR"`。Green のあと、報告の前に `test_guard.py audit "$SLN_DIR"` (空洞なテストの点検。変異の確認の手順: `references/mutation-check.md`)。**error (テストの削除・`[Ignore]`・アサーションを弱める など) は、許可なしにしてはいけない変更: 元に戻すか、止まって確認する。** **出力の末尾の `TEST_GUARD:` の行と `RESULT_INFO:` / `NOTE:` の行の読み方、`test_guard.py` の規則 (TMG001〜011)・限界は、`references/results.md`。** 基準を、勝手に作り直さない。Green のあとに `snapshot` を取らない (改変を基準に取り込む)。
+Red を確認したら `python3 -I <Skill群>/build-test-loop/scripts/test_guard.py snapshot "$SLN_DIR"` (基準。基準があるとき、error があれば断られる (rc 4)。ユーザーがテストの変更を承認したときだけ、`--approved` を付けて、やり直す)。修正のあとと報告の前に `... check "$SLN_DIR"`。Green のあと、報告の前に `test_guard.py audit "$SLN_DIR"` (空洞なテストの点検。変異の確認の手順: `references/mutation-check.md`)。**error (テストの削除・`[Ignore]`・アサーションを弱める など) は、許可なしにしてはいけない変更: 元に戻すか、止まって確認する。** **出力の末尾の `TEST_GUARD:` の行と `RESULT_INFO:` / `NOTE:` の行の読み方、`test_guard.py` の規則 (TMG001〜011)・限界は、`references/results.md`。** 基準を、勝手に作り直さない。Green のあとに `snapshot` を取らない (改変を基準に取り込む)。
 
 ## 止めどき (停止の規則。`auto-build` / `build-test-loop` / `csharp-test-first` / `cpp-test-first` / `add-feature` / `ui-test-first` に共通)
 1. **回数の数え方:** スクリプトを実行した回数の**合計**で数える (`BUILD_FAILED` / `FAILED` / `TEST_TIMEOUT` を通算)。**最大 5 回**まで。5 回目も失敗なら、残りの失敗と試した修正を報告して停止する。`add-feature` では、**タスクごと**に数え直す (ただし、1 回の依頼の全体で、**合計 15 回**を超えたら、止めて、報告する)。
