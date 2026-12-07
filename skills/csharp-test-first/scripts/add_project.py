@@ -210,6 +210,8 @@ vs_output.txt
 git_result.txt
 git_error.log
 git_output.txt
+# PR の説明 (Claude が書く。コミットしない)
+PR.md
 # vcpkg (C++ を混ぜる場合) と、取得したソース
 vcpkg_installed/
 '''
