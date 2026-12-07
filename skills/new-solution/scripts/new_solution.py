@@ -1965,6 +1965,16 @@ MFC_VARIANTS = {
     'mfc-dialog': (MFC_DIALOG_FILES, MFC_DIALOG_RC),
 }
 
+BRANCH_RULE = """
+## ブランチと PR (git のリポジトリのとき)
+- 作業のまとまりごとに、`git switch -c <種別>/<名前>` でブランチを切る (種別: feat / fix / docs / test / refactor)。`main` へ直接コミットしない。
+- コミットは、頼まれたときに、ブランチ上で行う。メッセージは、通常の日本語 (簡潔な口調にしない)。1 行目に要約、必要なら空行のあとに理由。
+- `git switch` したら、Visual Studio で「すべて再読み込み」するよう、ユーザーに伝える。
+- 「PR の説明を書いて」と頼まれたら、`git log main..HEAD` と `git diff main...HEAD --stat` を読み、プロジェクト直下の `PR.md` に書く。1 行目がタイトル、以降が本文 (変更の要約・テストの結果・確認してほしい点)。**PR は作らない** (作成は、Windows 側で、ユーザーが行う)。
+- `PR.md` は、コミットしない。`.gitignore` にないクローンでは、`git check-ignore -q PR.md` で確かめて、無ければ `.git/info/exclude` に `PR.md` を足す。
+"""
+
+
 GITIGNORE = '''.vs/
 x64/
 Win32/
@@ -1993,6 +2003,8 @@ vs_debug_output.txt
 git_result.txt
 git_error.log
 git_output.txt
+# PR の説明 (Claude が書く。コミットしない)
+PR.md
 '''
 
 
@@ -2104,6 +2116,7 @@ UI / メイン → ロジック → データ (のインターフェース)
 {mfc_rule}{sm_rule}- `git commit` / `git push` は、ユーザーの指示があるときだけ。
 - Git を、Visual Studio (Windows) と WSL の両方で操作するときは、`.claude/rules/git-wsl.md` を読む (改行は `.gitattributes` が決める。WSL の `git` は `core.autocrlf false` / `core.fileMode false`。コミットの前に、`git status --short` と `git diff --stat` で、全ファイルが変更に見えないか確かめる)。
 """
+    out += BRANCH_RULE
     return out
 
 
@@ -2570,6 +2583,7 @@ View (WPF アプリ) → ViewModel → ロジック → データ (のインタ�
 - `git commit` / `git push` は、ユーザーの指示があるときだけ。
 - Git を、Visual Studio (Windows) と WSL の両方で操作するときは、`.claude/rules/git-wsl.md` を読む (改行は `.gitattributes` が決める。WSL の `git` は `core.autocrlf false` / `core.fileMode false`。コミットの前に、`git status --short` と `git diff --stat` で、全ファイルが変更に見えないか確かめる)。
 """
+    out += BRANCH_RULE
     return out
 
 
@@ -2640,6 +2654,7 @@ View (WinForms アプリ) → 画面モデル (ロジック) → データ (の�
 - `git commit` / `git push` は、ユーザーの指示があるときだけ。
 - Git を、Visual Studio (Windows) と WSL の両方で操作するときは、`.claude/rules/git-wsl.md` を読む (改行は `.gitattributes` が決める。WSL の `git` は `core.autocrlf false` / `core.fileMode false`。コミットの前に、`git status --short` と `git diff --stat` で、全ファイルが変更に見えないか確かめる)。
 """
+    out += BRANCH_RULE
     return out
 
 
@@ -2694,6 +2709,7 @@ C# のクラスライブラリ (.NET)。ソリューション: `{name}.slnx` (�
 - `git commit` / `git push` は、ユーザーの指示があるときだけ。
 - Git を、Visual Studio (Windows) と WSL の両方で操作するときは、`.claude/rules/git-wsl.md` を読む (改行は `.gitattributes` が決める。WSL の `git` は `core.autocrlf false` / `core.fileMode false`。コミットの前に、`git status --short` と `git diff --stat` で、全ファイルが変更に見えないか確かめる)。
 """
+    out += BRANCH_RULE
     return out
 
 

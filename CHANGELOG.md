@@ -2,6 +2,17 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.127.0] 2026-12-07 (`new-solution`: 生成する `CLAUDE.md` に、ブランチと PR の規則を入れた。`.gitignore` に `PR.md`。`docs/USAGE.md` に、Windows の `gh` で PR を作る手順)
+
+- **きっかけ:** デモの稽古のあと。生成プロジェクトには、ブランチ運用の規則がなかった (Claude Code の既定の動きと、ユーザーの指示で回っていた)。
+- **変えたこと:**
+  1. **4 つの `CLAUDE.md` のひな形 (C++・WPF・WinForms・C# DLL) の末尾に、「ブランチと PR (git のリポジトリのとき)」の節 (約 570 文字。`BRANCH_RULE`) を足した。** 作業のまとまりごとに `git switch -c <種別>/<名前>` で切る・`main` へ直接コミットしない・コミットは頼まれたときに、ブランチ上で、通常の日本語のメッセージ・切り替えたら VS で「すべて再読み込み」するよう、ユーザーに伝える (Claude は、VS の再読み込みをしない。DTE による自動化は見送り)・「PR の説明を書いて」と頼まれたら `git log main..HEAD` と `git diff main...HEAD --stat` を読み、プロジェクト直下の `PR.md` に書く (1 行目がタイトル、以降が本文。**PR は作らない**)・`PR.md` はコミットしない (`.gitignore` にないクローンでは、`.git/info/exclude` に足す)。
+  2. **`.gitignore` のひな形 (C++・.NET) に `PR.md` を足した。**
+  3. **`docs/USAGE.md` に、Windows の `gh` で PR を作る手順の 1 段落を足した** (`gh auth status` の確認を含む。`gh pr create` のコマンドは、まだ実機で確かめていない)。
+  4. **テスト `tests/git_branch_rule_test.sh`** (19 件): 4 つのひな形・生成された `CLAUDE.md`・文字数の上限 (700)・`.gitignore`・既存の `CLAUDE.md` を上書きしない・`USAGE.md`。
+- **変えないこと:** `rules/git-wsl.md` (コミットは頼まれたときだけ、push は `git-remote`、pull・merge・PR・マージはユーザー)、`git-remote`、`vs-debug`、デモの台本。
+- **既存のプロジェクトには、入らない** (`CLAUDE.md` は、すでにあれば上書きしない)。必要なら、同じ節を手で写す。
+
 ## [2.126.6] 2026-12-07 (`ui-test-first`: `SKILL.md` を 23,019 → 21,831 バイトに縮めた。`ui_test_first_skill_test.sh` の「22,000 バイト以下」の失敗を解消)
 
 - **きっかけ:** v2.126.5 で、`SKILL.md` が 23,019 バイトになり、`tests/ui_test_first_skill_test.sh` の「`SKILL.md` は 22,000 バイト以下」(v2.74.0 の分割の検査) が失敗していた (v2.126.5 のあと、他の変更の確認で気づいた)。

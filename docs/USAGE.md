@@ -170,6 +170,10 @@ OK、この案で足してください
 - **同時に、触りません。** VS が Git を操作している間は、WSL の `git` を動かさない (`index.lock`)。WSL でブランチを切り替えたら、VS で「すべて再読み込み」します。
 - **プッシュ・取得・PR・マージは、あなたが、VS で行います** (サンドボックスから、GitHub へは、届きません)。Claude が、コミットするのは、頼んだときだけです。
 
+### ブランチを切って、PR の説明を Claude に書かせ、Windows で PR を作る
+
+`/new-solution` が作る `CLAUDE.md` には、(git のリポジトリのとき) ブランチと PR の規則が入っています (v2.127.0 以降。既存のプロジェクトには、入りません。必要なら、同じ節を、`CLAUDE.md` に、手で写してください)。Claude は、作業のまとまりごとに `git switch -c <種別>/<名前>` でブランチを切り、`main` へ直接コミットしません。コミットは、頼んだときに、ブランチ上で、通常の日本語のメッセージで行います。**ブランチを切り替えたら、Visual Studio で「すべて再読み込み」してください** (Claude は、VS の再読み込みを、しません)。「PR の説明を書いて」と頼むと、Claude は、`git log main..HEAD` と `git diff main...HEAD --stat` を読み、プロジェクト直下の `PR.md` に、1 行目をタイトル、以降を本文 (変更の要約・テストの結果・確認してほしい点) として書きます。**PR は、作りません。** `PR.md` は、コミットしません (`.gitignore` のひな形に入っています。入っていないクローンでは、Claude が、`.git/info/exclude` に足します)。**PR は、Windows 側で作ります** (WSL からは、作りません)。PowerShell で、プロジェクトのフォルダへ移り、`gh auth status` で、ログイン済みかを確かめます (未ログインなら `gh auth login`)。ブランチを、Visual Studio の「Git > プッシュ」か、Claude に「push して」(`git-remote`) と頼んで、リモートへ上げたあと、`gh pr create --base main --title (Get-Content PR.md -TotalCount 1) --body (Get-Content PR.md | Select-Object -Skip 1 | Out-String)` を実行します (1 行目を、タイトルと本文で、重ねないため)。Visual Studio の「Git > プルリクエストの作成」でも作れます。この `gh` のコマンドは、まだ、実機で実行して確かめていません (確かめたら、この文を直します)。
+
 ## 4. Token を使いすぎるとき
 
 ウォッチャーと連携して作業すると、Token が、想定より多く出ることがある。**測った結果 (2026-11-24、WPF の TDD の Red まで、14 ターン)** と、効く順の対処を、まとめる。
