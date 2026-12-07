@@ -102,6 +102,7 @@ JSON 機能が欲しい。図形の一覧を、JSON ファイルに保存して�
 - 図形の持ち方 (std::variant は使わない):
   - DataLayer に、Shape (CObject を継承。DECLARE_SERIAL / IMPLEMENT_SERIAL) を作り、LineShape と RectangleShape を、Shape から継承させる。3a・3b で作った図形と、そのテストは、この形に移す。既存テストの期待値 (座標・正規化・同一点で作らない) は変えない。
   - 一覧は、DataLayer の ShapeCollection (CTypedPtrArray<CObArray, Shape*> を持つ。ポインターは、ここで所有して delete する)。直線と矩形を 1 本の一覧に入れる。
+  - ShapeCollection の走査 (範囲 for・begin/end) は、MiniCad 直下にある mfciterators.h (MFC のコレクション用イテレーター。C++20 の concept を使う。CTypedPtrArray は、グローバルの begin(array)/end(array) で、範囲 for に使える) を使う。独自のイテレーターや begin/end は書かない。mfciterators.h は、DataLayer に移して include する (中身は変えない。文字コードは UTF-8 (BOM つき))。コンパイラーが C++20 (/std:c++20 以上) であることを確かめる。
   - LogicLayer に、ShapeListModel (Observable) を作る。図形の追加・置き換えは、これを通して、変更のたびに通知する。SampleDoc は、これを購読して、SetModifiedFlag(TRUE) と UpdateAllViews を呼ぶ。
   - 層の規則 (CLAUDE.md) に反しないか、先に確かめる。
 - 文字コード: JSON ファイルは UTF-8 (BOM なし) で書く。読むときは、先頭の UTF-8 の BOM (EF BB BF) があれば、取り除いてから解析する。UTF-8 でない (UTF-16 の BOM など) ファイルは、壊れたファイルとして扱う (エラーを表示して、いまの図形は変えない)。
@@ -110,7 +111,9 @@ JSON 機能が欲しい。図形の一覧を、JSON ファイルに保存して�
   - 先にテストを書く: BOM つきの JSON を読める、BOM なしで保存する (書き出した先頭が BOM でない)、日本語を含む文字列が、保存 → 読み込みで変わらない。変換は、ロジック層の関数 (Win32 API を使う) に切り出して、単体テストで確かめる。
 - JSON は、ライブラリ nlohmann-json (vcpkg) で扱う。JSON との変換 (ShapeJson) は、DataLayer に置く。パッケージの追加は、vcpkg search で名前と版が実在することを確かめて、計画に書いて、承認を取ってから足して。ビルドが通ることを確かめてから、実装に進んで。先にテストを書いて (図形の一覧 → JSON → 図形の一覧)。
 ```
-**注:** 稽古 3 回目で、この依頼文の前の版 (保存の形式・ライブラリ・メニューを決めていない版) を貼ると、質問が 3 つ出て、`SampleDoc` を `std::variant` の一覧に変える計画になった。そこで、質問への答え (描画順を保つ・既存のメニュー・nlohmann-json) と、図形の持ち方 (CObject 継承の `Shape`・`ShapeCollection`・`ShapeListModel`) を、依頼文に入れた。**この版は、まだ稽古で通していない。** 確かめること: (1) 質問が出ないか。(2) `CObject` を DataLayer に置いて、`mfc-check` に引っかからないか。(3) 3a・3b の図形を DataLayer に移すときの、`test_guard` の動き。(4) `vcpkg search` が、計画の前に実行されるか。 (5) UTF-8 の BOM の扱い (BOM つきを読める・BOM なしで書く) が、テストで確かめられ、Win32 API だけで足りるか。
+**注:** 稽古 3 回目で、この依頼文の前の版 (保存の形式・ライブラリ・メニューを決めていない版) を貼ると、質問が 3 つ出て、`SampleDoc` を `std::variant` の一覧に変える計画になった。そこで、質問への答え (描画順を保つ・既存のメニュー・nlohmann-json) と、図形の持ち方 (CObject 継承の `Shape`・`ShapeCollection`・`ShapeListModel`) を、依頼文に入れた。**この版は、まだ稽古で通していない。** 確かめること: (1) 質問が出ないか。(2) `CObject` を DataLayer に置いて、`mfc-check` に引っかからないか。(3) 3a・3b の図形を DataLayer に移すときの、`test_guard` の動き。(4) `vcpkg search` が、計画の前に実行されるか。 (5) UTF-8 の BOM の扱い (BOM つきを読める・BOM なしで書く) が、テストで確かめられ、Win32 API だけで足りるか。 (6) `mfciterators.h` が、ShapeCollection の範囲 for で使えるか (DataLayer を C++20 でビルドできるか。UTF-8 (BOM つき) のコメントで、警告が出ないか)。
+
+**稽古 4 回目 (Plan モードの承認画面で auto mode を選んだ) では、`cpp-test-first` が呼ばれず、テストが実装のあとに書かれ、Red も `test_guard` の基準も、ありませんでした。** 場面 4 は、承認画面で **auto mode を選ばず、通常の承認** (「Yes, manually approve edits」など) で進める。また、`mfciterators.h` は、`MiniCad.after-scene3` に入っていない。**`robocopy /MIR` で戻すと消える** ので、戻したあとで、`MiniCad` の直下に置き直す (または `/XF mfciterators.h` を付ける)。
 
 ### 要件 E (場面 5): Claude にコードを変えさせる (デバッグの題材)
 ```
