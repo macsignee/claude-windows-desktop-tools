@@ -104,9 +104,13 @@ JSON 機能が欲しい。図形の一覧を、JSON ファイルに保存して�
   - 一覧は、DataLayer の ShapeCollection (CTypedPtrArray<CObArray, Shape*> を持つ。ポインターは、ここで所有して delete する)。直線と矩形を 1 本の一覧に入れる。
   - LogicLayer に、ShapeListModel (Observable) を作る。図形の追加・置き換えは、これを通して、変更のたびに通知する。SampleDoc は、これを購読して、SetModifiedFlag(TRUE) と UpdateAllViews を呼ぶ。
   - 層の規則 (CLAUDE.md) に反しないか、先に確かめる。
+- 文字コード: JSON ファイルは UTF-8 (BOM なし) で書く。読むときは、先頭の UTF-8 の BOM (EF BB BF) があれば、取り除いてから解析する。UTF-8 でない (UTF-16 の BOM など) ファイルは、壊れたファイルとして扱う (エラーを表示して、いまの図形は変えない)。
+  - JSON 文字列 (std::string) は、UTF-8 のバイト列。ファイルの読み書き (CFile) は、バイトのまま行い、パス (LPCTSTR) は、そのまま CFile に渡す (std::string にしない)。
+  - 文字列を UTF-16 (CString / std::wstring) と UTF-8 の間で変えるときは、Win32 API (MultiByteToWideChar / WideCharToMultiByte。CP_UTF8) で足りる。ICU などの、新しいライブラリは足さない。変換する境界は、UI 層の SampleDoc か、ロジック層の ShapeListModel の 1 か所にまとめる (DataLayer の ShapeJson は、UTF-8 の std::string だけを扱い、変換を持たない)。
+  - 先にテストを書く: BOM つきの JSON を読める、BOM なしで保存する (書き出した先頭が BOM でない)、日本語を含む文字列が、保存 → 読み込みで変わらない。変換は、ロジック層の関数 (Win32 API を使う) に切り出して、単体テストで確かめる。
 - JSON は、ライブラリ nlohmann-json (vcpkg) で扱う。JSON との変換 (ShapeJson) は、DataLayer に置く。パッケージの追加は、vcpkg search で名前と版が実在することを確かめて、計画に書いて、承認を取ってから足して。ビルドが通ることを確かめてから、実装に進んで。先にテストを書いて (図形の一覧 → JSON → 図形の一覧)。
 ```
-**注:** 稽古 3 回目で、この依頼文の前の版 (保存の形式・ライブラリ・メニューを決めていない版) を貼ると、質問が 3 つ出て、`SampleDoc` を `std::variant` の一覧に変える計画になった。そこで、質問への答え (描画順を保つ・既存のメニュー・nlohmann-json) と、図形の持ち方 (CObject 継承の `Shape`・`ShapeCollection`・`ShapeListModel`) を、依頼文に入れた。**この版は、まだ稽古で通していない。** 確かめること: (1) 質問が出ないか。(2) `CObject` を DataLayer に置いて、`mfc-check` に引っかからないか。(3) 3a・3b の図形を DataLayer に移すときの、`test_guard` の動き。(4) `vcpkg search` が、計画の前に実行されるか。
+**注:** 稽古 3 回目で、この依頼文の前の版 (保存の形式・ライブラリ・メニューを決めていない版) を貼ると、質問が 3 つ出て、`SampleDoc` を `std::variant` の一覧に変える計画になった。そこで、質問への答え (描画順を保つ・既存のメニュー・nlohmann-json) と、図形の持ち方 (CObject 継承の `Shape`・`ShapeCollection`・`ShapeListModel`) を、依頼文に入れた。**この版は、まだ稽古で通していない。** 確かめること: (1) 質問が出ないか。(2) `CObject` を DataLayer に置いて、`mfc-check` に引っかからないか。(3) 3a・3b の図形を DataLayer に移すときの、`test_guard` の動き。(4) `vcpkg search` が、計画の前に実行されるか。 (5) UTF-8 の BOM の扱い (BOM つきを読める・BOM なしで書く) が、テストで確かめられ、Win32 API だけで足りるか。
 
 ### 要件 E (場面 5): Claude にコードを変えさせる (デバッグの題材)
 ```
