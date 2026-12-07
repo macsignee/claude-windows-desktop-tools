@@ -28,4 +28,6 @@ bash <Skill群>/build-test-loop/scripts/uitest_once.sh "$SLN_DIR" --filter "Full
 
 ## `--separate` と `--visible` の使い分け (WPF のメニュー)
 
+**`--separate` (裏で実行) は、ループの既定。** WPF は、`--visible` より、1 件 約 5〜10 秒遅い (数件なら、`--visible` も選べる)。
+
 WPF は、`uitest.settings` の既定が visible (ユーザーのデスクトップを占有する) だが、**メニューを開く操作を含まないテスト**は、`--separate` で動く。**メニューを開く操作を含むテストは、別のクラス (`<画面>MenuUiTests`) に分け、WPF では `--visible` で実行する** (別のデスクトップでは、WPF のメニューのポップアップが開かず、「要素がない」という、偽の Red になる)。
