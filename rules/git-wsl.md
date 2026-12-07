@@ -34,7 +34,8 @@ paths:
 - WSL で `git switch` / `git restore` したら、**VS で「すべて再読み込み」し、Git の変更ウィンドウを更新するよう、ユーザーに伝える。**
 - **`git commit` は、ユーザーが頼んだときだけ。**
 - **プッシュ・fetch・リモートの状態の確認は、`git-remote` Skill (`git_once.sh`) で行う。** WSL の `git` では、リモートの認証 (Windows の Git Credential Manager。VS と同じ) が見えず、サンドボックスからも、リモートへ届かない。Skill は、ウォッチャーに、Windows の `git.exe` で実行させる (GitHub 以外のリモートでも、VS と同じ認証で通る)。**プッシュは、ユーザーが頼んだときだけ。** 強制プッシュ・削除・`main` / `master` への直接のプッシュ (ユーザーが言ったときを除く) は、しない。
-- **pull・merge・rebase・PR・マージは、ユーザー (VS)。** 作業フォルダを書き換えるため (改行コードと `index.lock` の問題)。`git-remote` の結果に `BEHIND:` があれば、ユーザーに、案内する。
+- **pull・merge・rebase・マージは、ユーザー (VS)。** 作業フォルダを書き換えるため (改行コードと `index.lock` の問題)。`git-remote` の結果に `BEHIND:` があれば、ユーザーに、案内する。
+- **PR の作成は、頼まれたときだけ、WSL の `gh` で行う** (`gh pr create`。作業フォルダを書き換えないので、ユーザーの操作にしない)。`allowed_domains` に `github.com` と `api.github.com` の両方を付ける。タイトルと本文は、`PR.md` から (1 行目がタイトル)。マージは、しない。
 
 ## 取り込み (pull・merge・rebase) は、ユーザーが VS で行う。運用
 **`git-remote` に pull は、持たせない (見送り。ユーザーの決定、2026-11-24)。** 作業フォルダを書き換えるため、VS の未保存の編集との衝突・マージの衝突・取り込んだコードのビルドなどの危険が、設計では消せない。次の運用で補う。

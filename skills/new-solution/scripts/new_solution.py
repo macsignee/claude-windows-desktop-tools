@@ -1967,11 +1967,12 @@ MFC_VARIANTS = {
 
 BRANCH_RULE = """
 ## ブランチと PR (git のリポジトリのとき)
-- 作業のまとまりごとに、`git switch -c <種別>/<名前>` でブランチを切る (種別: feat / fix / docs / test / refactor)。`main` へ直接コミットしない。
+- 作業ごとに、`git switch -c <種別>/<名前>` でブランチを切る (種別: feat / fix / docs / test / refactor)。`main` へ直接コミットしない。
 - コミットは、頼まれたときに、ブランチ上で行う。メッセージは、通常の日本語 (簡潔な口調にしない)。1 行目に要約、必要なら空行のあとに理由。
-- `git switch` したら、Visual Studio で「すべて再読み込み」するよう、ユーザーに伝える。
-- 「PR の説明を書いて」と頼まれたら、`git log main..HEAD` と `git diff main...HEAD --stat` を読み、プロジェクト直下の `PR.md` に書く。1 行目がタイトル、以降が本文 (変更の要約・テストの結果・確認してほしい点)。**PR は作らない** (作成は、Windows 側で、ユーザーが行う)。
-- `PR.md` は、コミットしない。`.gitignore` にないクローンでは、`git check-ignore -q PR.md` で確かめて、無ければ `.git/info/exclude` に `PR.md` を足す。
+- `git switch` したら、Visual Studio で「すべて再読み込み」するよう伝える。
+- 「PR の説明を書いて」と頼まれたら、`git log main..HEAD` と `git diff main...HEAD --stat` を読み、`PR.md` に書く。1 行目がタイトル、以降が本文 (変更の要約・テスト結果・確認してほしい点)。
+- 「PR を作って」と頼まれたら、push 済みを `git-remote` で確かめ、WSL の `gh` で作る: `gh pr create --base main --title "$(head -n1 PR.md)" --body "$(tail -n +2 PR.md)"` (`allowed_domains`: github.com・api.github.com)。マージしない。
+- `PR.md` は、コミットしない (`.gitignore` にないクローンでは、`git check-ignore -q PR.md` で確かめ、無ければ `.git/info/exclude` に足す)。
 """
 
 
