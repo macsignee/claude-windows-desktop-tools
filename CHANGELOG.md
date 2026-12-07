@@ -2,6 +2,15 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.127.1] 2026-12-07 (`vs-debug`: `--changes` が、単独の `namespace` 行にブレークポイントを置かない。スタックの所有者の判定が、名前空間つきの関数名でも `ours` になる)
+
+- **きっかけ:** デモの稽古の場面 5 (`MiniCad`)。`--changes` が `AttributeScreenModel.cpp:4` (単独の `namespace`) に置き、止まらない行になった。スタックの 2 段目 `MiniCad::AttributeScreenModel::SetLineWidth` の所有者が `[unknown]` になった (`HANDOFF-2026-12-07.md` の第 3 節の 10・11)。
+- **直したこと:**
+  1. **`changed_lines.py`:** 単独の `namespace` 行 (波かっこが次の行にある宣言) を、ブレークポイントの対象から外した。次のコードの行が選ばれる。`namespace Foo` (後ろに名前) は、これまでも除外されていた。
+  2. **`stack_owner.py` (`defined_in_sources`):** フレームの関数名は名前空間つき (`MiniCad::Cls::Fn`) だが、ソースの定義は `namespace MiniCad { void Cls::Fn() }` と書くことが多く、照合できなかった。**先頭の名前空間を 1 つずつ外した名前も、探す** (`クラス名::関数名` までは残す。関数名だけにはしない)。ヒントであり、断定ではない、という扱いは変えない。
+- **テスト:** `tests/vs_once_test.sh` (単独の `namespace` 行は選ばず、次のコードの行を選ぶ。2 件)、`tests/stack_owner_test.sh` (名前空間つきの定義で `ours`、2 重の名前空間、別のクラスは `unknown`、関数だけの名前は `unknown`。4 件)。**どちらも、修正がないと失敗することを確かめた。**
+- **変えないこと:** ホスト側 (ウォッチャー・PowerShell)、`vs_once.sh`、`SKILL.md`。
+
 ## [2.127.0] 2026-12-07 (`new-solution`: 生成する `CLAUDE.md` に、ブランチと PR の規則を入れた。`.gitignore` に `PR.md`。`docs/USAGE.md` に、Windows の `gh` で PR を作る手順)
 
 - **きっかけ:** デモの稽古のあと。生成プロジェクトには、ブランチ運用の規則がなかった (Claude Code の既定の動きと、ユーザーの指示で回っていた)。
