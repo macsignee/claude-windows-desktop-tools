@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """test_guard.py - 「Red を確認したあとの、テストの改変」を、基準との比較で検出する (読み取り専用。基準のコピーを書く以外は、何も変えない)。
 
-Usage: test_guard.py snapshot <dir>
+Usage: test_guard.py snapshot <dir> [--approved]
        test_guard.py check    <dir> [--json <out.json>] [--max-lines 40] [--all]
        test_guard.py audit    <dir> [--json <out.json>] [--max-lines 40] [--all]
 
 <dir> はソリューションのフォルダ。テストファイル (下の「対象」) を、`<dir>/.claude-logs/test_guard_base/` にコピーするのが snapshot。
 check は、いまのテストファイルを、そのコピーと比べる。**Red を確認した直後に snapshot し、Green に向けた修正のあと (と、報告の前) に check する。**
-ユーザーが改変を承認したら、snapshot をやり直す (基準の更新)。これは、鍵ではなく、検知器: 基準のコピーを書き換えられたら、すり抜ける。
+ユーザーが改変を承認したら、`snapshot --approved` で、基準をやり直す (基準の更新)。これは、鍵ではなく、検知器: 基準のコピーを書き換えられたら、すり抜ける。
+**すでに基準があるとき、snapshot は、先に、いまのテストと基準を比べる。error があれば、基準を作り直さず、断る (終了コード 4)** (v2.127.2。黙って基準を取り直して、error を通す動きを、防ぐ)。
+`--approved` は、**ユーザーが、その改変を承認したあと**にだけ付ける (error を、基準に取り込む)。基準がないとき、error がないときは、付けなくてよい。
 
 対象 (テストファイル): 名前が Test / Tests で終わるフォルダ (MyAppTest/、MyApp.Tests/、MyApp.UITests/ など) の中の .cs .cpp .cc .cxx .h .hpp .csproj .vcxproj .runsettings .settings .props .targets、
   Test*.cpp / Test*.h / *Test.cs / *Tests.cs、どこにある *.runsettings。UiDialogs.cs / UiTestBase.cs (支援ファイル)、生成物、pch / stdafx は除く。
@@ -37,7 +39,7 @@ audit は、基準を使わず、**いまのテストの中身が、空洞でな
   TQ090 info     点検したテストの件数 (--all で表示)
 この点検は、静的な目安 (形の検査)。**テストが、本当に不具合を捕まえるか**は、実装を、わざと壊して確かめる (`references/mutation-check.md`)。
 
-終了コード: 0 = error なし / 1 = error あり / 2 = 引数が不正 / 3 = 基準がない (check)・テストファイルがない。
+終了コード: 0 = error なし / 1 = error あり / 2 = 引数が不正 / 3 = 基準がない (check)・テストファイルがない / 4 = snapshot を断った (基準に対する error があり、--approved がない)。
 """
 import argparse
 import difflib
@@ -374,12 +376,33 @@ def sha1(b):
     return hashlib.sha1(b).hexdigest()
 
 
-def cmd_snapshot(root):
+def cmd_snapshot(root, approved=False):
     files = find_test_files(root)
     if not files:
         print("test_guard: テストファイルが見つからない (対象の規則は、このスクリプトの先頭を参照)")
         return 3
     base = os.path.join(root, BASE_REL)
+    taken = ""
+    mf = os.path.join(base, "manifest.json")
+    if os.path.isfile(mf):
+        # すでに基準がある: 作り直す前に、いまのテストを、その基準と比べる (error を、黙って基準に取り込まない)
+        try:
+            with open(mf, encoding="utf-8") as f:
+                old = json.load(f)
+            findings, _ = compare(base, root, old)
+        except (OSError, ValueError, KeyError):
+            findings = []
+        errs = [x for x in findings if x["severity"] == "error"]
+        if errs and not approved:
+            print("test_guard: snapshot を断った (基準は、そのまま)。いまのテストには、基準に対する error が %d 件ある:" % len(errs))
+            for x in errs[:8]:
+                print("%s %-7s %s%s: %s" % (x["code"], x["severity"], x["file"], ("::" + x["test"]) if x["test"] else "", x["message"]))
+            if len(errs) > 8:
+                print("... (あと %d 件。全文: test_guard.py check)" % (len(errs) - 8))
+            print("→ **止まって、ユーザーに確認する** (テストを元に戻すか、この改変を承認してもらう)。承認されたときだけ、`snapshot --approved` で、基準をやり直す。")
+            return 4
+        if errs:
+            taken = " (承認つき: error %d 件を、基準に取り込んだ。報告に書く)" % len(errs)
     if os.path.isdir(base):
         shutil.rmtree(base, ignore_errors=True)
     manifest = {"created": datetime.now().isoformat(timespec="seconds"), "files": {}}
@@ -392,7 +415,7 @@ def cmd_snapshot(root):
         manifest["files"][rel] = sha1(b)
     with open(os.path.join(base, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
-    print("test_guard: 基準を作った (テストファイル %d 件) -> %s" % (len(files), BASE_REL))
+    print("test_guard: 基準を作った (テストファイル %d 件) -> %s%s" % (len(files), BASE_REL, taken))
     return 0
 
 
@@ -530,7 +553,7 @@ def cmd_check(root, json_out, max_lines, show_all):
         lines.append("%s %-7s %s%s: %s" % (x["code"], x["severity"], x["file"], ("::" + x["test"]) if x["test"] else "", x["message"]))
         lines.extend("    " + d for d in x["detail"])
     if cnt["error"]:
-        lines.append("→ error は、ユーザーの明示的な許可なしに、してはいけない変更 (build-test-loop の「止めどき」5)。元に戻すか、止まって確認する。承認されたら、snapshot をやり直す")
+        lines.append("→ error は、ユーザーの明示的な許可なしに、してはいけない変更 (build-test-loop の「止めどき」5)。元に戻すか、止まって確認する。承認されたら、`snapshot --approved` で、基準をやり直す")
     elif cnt["warning"] or cnt["review"]:
         lines.append("→ warning / review は、正当な変更かもしれない。理由を、ユーザーに報告する")
     if len(lines) > max_lines:
@@ -611,6 +634,7 @@ def main(argv):
     ap.add_argument("--json")
     ap.add_argument("--max-lines", type=int, default=40)
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--approved", action="store_true", help="snapshot: ユーザーが改変を承認したとき、error を基準に取り込む")
     try:
         a = ap.parse_args(argv)
     except SystemExit:
@@ -621,7 +645,7 @@ def main(argv):
     root = os.path.abspath(a.dir)
     if a.mode == "audit":
         return cmd_audit(root, a.json, a.max_lines, a.all)
-    return cmd_snapshot(root) if a.mode == "snapshot" else cmd_check(root, a.json, a.max_lines, a.all)
+    return cmd_snapshot(root, a.approved) if a.mode == "snapshot" else cmd_check(root, a.json, a.max_lines, a.all)
 
 
 if __name__ == "__main__":

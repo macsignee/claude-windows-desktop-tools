@@ -2,6 +2,19 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.127.2] 2026-12-07 (`build-test-loop`: `test_guard.py snapshot` が、基準があるとき、先にいまのテストと比べ、error があれば断る (rc 4)。承認のあとに `--approved` を付ける)
+
+- **きっかけ:** デモの稽古の場面 4 (1 回目)。`TEST_GUARD: ERROR` (`TMG001`。移動したテストの名前が変わった) が出たのに、演者は、その 14 秒後に `snapshot` を取り直して、error を通し、完了報告にも書かなかった (`HANDOFF-2026-12-07.md` の第 3 節の 1)。テストの検査は、正しく error を出していた。**問題は、黙って基準を取り直せたこと。**
+- **直したこと:**
+  1. **`test_guard.py snapshot`:** すでに基準があるとき、基準を作り直す前に、いまのテストと基準を比べる (`check` と同じ)。**error があれば、基準をそのままにして、断る (終了コード 4)。** error の行 (最大 8 件) と、「止まって、ユーザーに確認する。承認されたときだけ `snapshot --approved`」を出す。`check` を先に実行していなくても、断る。
+  2. **`--approved`:** ユーザーが改変を承認したあとにだけ付ける。error を含めて基準を作り直し、出力に「承認つき: error N 件を、基準に取り込んだ。報告に書く」と出す。
+  3. **変わらないもの:** 基準がないとき (最初の `snapshot`)、error がないとき (テストを足しただけ・warning / review だけ) は、フラグなしで通る。
+  4. **文言:** `check` の末尾、`test_guard_note.sh` の `TEST_GUARD: ERROR` の案内 (「承認なしに、snapshot を取り直さない」)、`build-test-loop` の `SKILL.md` (19,566 バイト。上限 21,000)・`references/mutation-check.md`・`references/results.md` の `snapshot` の説明に、`--approved` を足した。`ui-test-first` の `SKILL.md` は、変えていない (21,831 バイトのまま)。
+- **テスト:** `tests/test_guard_test.sh` に 11 件を追加 (error があると rc 4 で断り、基準を変えない・`--approved` で通る・error がなければフラグなしで通る・最初の `snapshot` は通る・ファイルごとの削除 (`TMG001`) も断る・note の案内)。既存の 2 件 (承認後のやり直し・案内の文言) を `--approved` に合わせた。124 件が通る。
+- **限界:** 演者が、承認なしに `--approved` を付けることは、止められない (検知器であって、鍵ではない)。ただし、黙って通す動きは、なくなり、付けたときの出力に、承認つきと出る。
+- **v2.126.6 (PR #400) の回帰を直した:** `ui-test-first` の `SKILL.md` を縮めたとき、「(一部だけ質問して、残りを黙って「別対応」にしない)」を「(黙って「別対応」にしない)」に縮めてしまい、`tests/ui_guideline_check_test.sh` の 1 件 (「ui-test-first: ask about every mandatory finding」) が失敗していた (PR #400 のとき、全テストを、最後まで実行しなかったため、見逃した)。元の文言に戻した (+36 バイト。`SKILL.md` は 21,867 バイト。上限 22,000)。
+- **取り下げたもの:** 課題 2 (層をまたぐテストの移動を「消えた」と検出する)。テストの照合は、名前で行うので、移動は検出されない。場面 4 で error になったのは、名前が変わった 2 件で、検査は正しかった。
+
 ## [2.127.1] 2026-12-07 (`vs-debug`: `--changes` が、単独の `namespace` 行にブレークポイントを置かない。スタックの所有者の判定が、名前空間つきの関数名でも `ours` になる)
 
 - **きっかけ:** デモの稽古の場面 5 (`MiniCad`)。`--changes` が `AttributeScreenModel.cpp:4` (単独の `namespace`) に置き、止まらない行になった。スタックの 2 段目 `MiniCad::AttributeScreenModel::SetLineWidth` の所有者が `[unknown]` になった (`HANDOFF-2026-12-07.md` の第 3 節の 10・11)。

@@ -80,7 +80,7 @@ warnings: 12 (5 unique): C4244 x5, C4996 x3, C4101 x2, ... (+2 more)
 禁止事項は、文章だけでは、守られたかを、確かめられない。**Red を確認したテストを、基準として、コピーしておき、いまのテストと比べる** (読み取りだけ。Windows もウォッチャーも、要らない)。
 
 ```bash
-python3 -I <Skill群>/build-test-loop/scripts/test_guard.py snapshot "$SLN_DIR"   # Red を確認した直後に、1 回 (ユーザーが、テストの変更を承認したときも、やり直す)
+python3 -I <Skill群>/build-test-loop/scripts/test_guard.py snapshot "$SLN_DIR"   # Red を確認した直後に、1 回 (ユーザーが、テストの変更を承認したときも、やり直す。基準があるとき、error があれば、`snapshot` は断られる (rc 4)。承認のあとに、`--approved` を付ける)
 python3 -I <Skill群>/build-test-loop/scripts/test_guard.py check    "$SLN_DIR"   # 修正のあと (ビルド・テストの前でよい) と、報告の前に
 ```
 
