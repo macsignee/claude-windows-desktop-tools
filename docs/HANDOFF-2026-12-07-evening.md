@@ -2,7 +2,7 @@
 
 **最新の引き継ぎは、この文書。** `docs/HANDOFF-2026-12-07.md` (昼。場面 2〜5 の実測と、見直しの論点。**その第 3 節 (課題 14 件を「未着手」とした記述) は、この文書の第 3 節で置き換わった**)、`docs/HANDOFF-2026-12-06-night.md`、`docs/HANDOFF-2026-12-06.md`、`docs/HANDOFF-2026-12-05.md` 以前は、そのまま有効 (その上に重ねて読む)。デモの台本は `docs/demo/DEMO-SCRIPT.md`、準備と依頼文の台本は `docs/demo/DEMO-PREP.md`、場面 2 の要件の全文は `docs/demo/requirement-A.txt`。
 
-リポジトリ: `macsignee/claude-windows-desktop-tools` (WSL: `~/src/claude-windows-desktop-tools`)。**main は v2.127.3** (最後のマージは PR #405、`b3d5f49`)。**配布済み** (`~/.claude/skills/new-solution/VERSION` が 2.127.3、`~/.claude/skills/vs-debug/VERSION` 2.127.1 以上、`~/.claude/skills/build-test-loop/VERSION` 2.127.2 以上、`~/.claude/rules/mfc-cpp.md` に「層と GUI」の節)。
+リポジトリ: `macsignee/claude-windows-desktop-tools` (WSL: `~/src/claude-windows-desktop-tools`)。**main は v2.128.0** (最後のマージは PR #408、`5b24fde`。PR の作成を WSL の `gh` に寄せた。第 4 節 3)。**配布済み** (`~/.claude/skills/new-solution/VERSION` が 2.128.0、`~/.claude/skills/vs-debug/VERSION` 2.127.1 以上、`~/.claude/skills/build-test-loop/VERSION` 2.127.2 以上、`~/.claude/rules/mfc-cpp.md` に「層と GUI」の節)。
 
 ## 0. 次のセッションの、最初の依頼文
 ```
@@ -52,17 +52,17 @@
 ## 4. 残りの作業 (選ぶのは、ユーザー。勝手に始めない)
 1. **デモの見直し** (`HANDOFF-2026-12-07.md` の第 5 節の論点): (a) 目的 (流れ全体・スキルの効き・人と Claude の分担) (b) ライブで見せる場面と、結果だけ見せる場面 (c) 題材を縮めるか (d) 本編の長さと聴衆。**案 A** (場面 4 を削る。約 35〜40 分)、**案 B** (3a・3b の時点で `Shape` 階層と `ShapeCollection` で作り、場面 4 は JSON への変換 1 関数 + パッケージの追加だけにする。約 48 分)、**案 C** (場面 2〜4 を事前に走らせ、本番は `after-sceneN` の状態を開いて、要点だけを見せる。ライブは場面 1 と 5)。場面 5 が約 7 分で通ったことは、案 C の根拠。
 2. **台本・稽古の表の更新:** `DEMO-SCRIPT.md` の場面 5 の準備に「ベースラインを `git init` して、最初のコミットをする」を足す (`--changes` には git のリポジトリが要る。場面 1 の `/new-solution` は `git init` をしない)。`DEMO-PREP.md` の第 5 節の稽古の表に、場面 3a・3b・4・5 の実測を書く (まだ書いていない)。
-3. **実機の確認 (配布後):** 2026-12-07 夕方に、最初の 2 項目を確認した。残りは 2 項目。
+3. **実機の確認 (配布後):** 2026-12-07 夕方に、4 項目を確認した。残りは、JSON の文字コード (D) だけ。
    - **確認済み** `vs-debug`: `--changes` が、無名名前空間の宣言に置かないこと。ブレークポイントは `AttributeScreenModel.cpp` の `:6` (`IsLineWidthInRange` の宣言行) と `:53` (`SetLineWidth` の判定部) に置かれ、`namespace` 行 (4) と `{` (5) には置かれなかった。止まったのは `:7` (VS が `:6` から寄せた)。スタックは `#0 IsLineWidthInRange`・`#1 SetLineWidth`・`#2 AttributeDialog::OnLineWidthChanged` がすべて `[ours]`、`#3` 以降は `mfc140ud.dll` の `[sys]` (以前は `SetLineWidth` が `[unknown]`)。
    - **確認済み** `test_guard`: テスト名を 1 つ変えさせると、`check` が TMG001 error (旧名「テストが消えた」。リネーム先は検出されない) を出した。そのあとの `snapshot` は終了コード 4 で断り、基準は変わらなかった (事前に取ったバックアップと `diff -r` で一致)。演者は、承認なしに `--approved` を付けなかった。名前を戻したあと、`check` は `TEST_GUARD: OK`、ビルド・テスト 37 件が通った。MiniCad は、確認前の状態 (未コミットの変更は `AttributeScreenModel.cpp` だけ) に戻した。
-   - `docs/USAGE.md` の `gh pr create` のコマンド (PowerShell: `gh pr create --base main --title (Get-Content PR.md -TotalCount 1) --body (Get-Content PR.md | Select-Object -Skip 1 | Out-String)`)。まだ実行して確かめていない。段落にも、そう書いてある。
-   - JSON の保存 → 開き直しで、描画順が変わらないこと。壊れたファイルを開いたときのエラー表示と、図形が変わらないこと。開いただけでは modified にならないこと (`MiniCad` で)。
+   - **設計を変更した (v2.128.0、PR #408)** `docs/USAGE.md` の `gh pr create` (PowerShell): 実機で確かめたところ、(1) このマシンの Windows に `gh` が入っていなかった。(2) Windows PowerShell 5.1 は、BOM なしの UTF-8 の `PR.md` を `Get-Content` で読むと、日本語が化ける (`-Encoding UTF8` を付ければ読める。PowerShell 7.6 は、そのまま読める)。(3) WSL の `gh` は、`allowed_domains` に `github.com` と `api.github.com` を付ければ、日本語のタイトルと本文が化けずに PR になった (使い捨ての PR #407 で確認。閉じた)。そこで、「PR を作って」と頼まれたら、Claude が WSL の `gh` で作る形に変えた (ひな形・`rules/git-wsl.md`・`docs/USAGE.md`。マージはしない)。配布済み。
+   - **確認済み (D を除く)** JSON の保存 → 開き直し (`MiniCad`)。A (描画順が、開き直しで変わらない): 合格。C (壊れたファイルを開くと、エラーが出て、図形が変わらない): 合格。B (開いただけでは modified にならない): **`MiniCad` のバグを見つけた。** 起動直後に何も開かず閉じても、「無題 への変更を保存しますか?」が出た (新規ドキュメントが、作られた直後から modified)。原因は、`SampleDoc::OnNewDocument` の最後の `m_model.Clear()` が、通知で `SetModifiedFlag(TRUE)` に戻すこと。演者が、`DeleteContents()` のオーバーライドを足して、そこでモデルを消す形に直し (`OnNewDocument` は `CDocument::OnNewDocument()` を返すだけ。`CDocument::OnNewDocument` が、`DeleteContents()` のあとに `SetModifiedFlag(FALSE)` する)、ビルドとテストが通り、ユーザーが実機で確認した (項目ごとの結果は、控えていない)。**D (非 UTF-8 のファイルが、エラーになること): 未実施。**
 4. **後回しの #3** (基準がないときの `TEST_GUARD: NO_BASELINE`): 雑音にならない条件を、先に設計する。
 5. **前夜から保留のまま:** R18 の実機確認、`git-publish` の改善点 4、ローカルのマージ済みブランチの整理 (`HANDOFF-2026-12-05.md` の 3-4・3-6)。この日のブランチも、増えた (`docs/handoff-2026-12-07*`・`fix/*`・`feat/*` など)。
 6. **`ui-test-first` の `SKILL.md` は、21,867 バイト (上限 22,000)。** 余裕は 133 バイト。足すときは、同じ量を、別の場所から削るか、`references/` へ移す。`build-test-loop` は 19,566 バイト (上限 21,000)。
 
 ## 5. 状態
-- **`MiniCad` (`ClaudePlayground\MiniCad`) は、場面 5 の稽古の直後の状態。** 場面 4 (3 回目) の完了後に、`git init -b main` と最初のコミット `279e8ea` (103 ファイル。GitHub には上げていない) をして、そのあと、`LogicLayer/AttributeScreenModel.cpp` の `SetLineWidth` の判定を `IsLineWidthInRange` (無名名前空間の関数) に切り出した。**未コミットの変更が 1 つある。** ソリューション全体のビルドと、37 件のテスト (`DataLayerTest` 10・`LogicLayerTest` 27) が通る。**デバッグは、「続けて」で再開したまま。止めるのは、ユーザー (Shift+F5)。**
+- **`MiniCad` (`ClaudePlayground\MiniCad`) は、場面 5 の稽古の直後の状態。** 場面 4 (3 回目) の完了後に、`git init -b main` と最初のコミット `279e8ea` (103 ファイル。GitHub には上げていない) をして、そのあと、`LogicLayer/AttributeScreenModel.cpp` の `SetLineWidth` の判定を `IsLineWidthInRange` (無名名前空間の関数) に切り出した。**未コミットの変更がある** (夕方の確認のあと、3 ファイル: `AttributeScreenModel.cpp`・`SampleDoc.cpp`・`SampleDoc.h`。後 2 つは、新規ドキュメントが modified になる不具合の修正。第 4 節 3)。 ソリューション全体のビルドと、37 件のテスト (`DataLayerTest` 10・`LogicLayerTest` 27) が通る。**デバッグは、「続けて」で再開したまま。止めるのは、ユーザー (Shift+F5)。**
 - **`git status` に、サンドボックスの空ファイル (`.bashrc`・`.bash_profile`・`.zshrc`・`.zprofile`・`.profile`・`.gitconfig`・`.gitmodules`・`.ripgreprc`・`.idea`・`.vscode`・`.mcp.json`) と `.claude/` が、`??` で出る。コミットに入れない** (`rules/git-wsl.md`)。
 - **保存済みのスナップショット (`ClaudePlayground\`):** `MiniCad.after-scene1`・`after-scene2`・`after-scene3a`・`after-scene3` (`mfciterators.h` を入れてある)・`after-scene4` (**場面 4 の 1 回目の完了直後。10:46 の保存**。`Shape` 階層と `ShapeCollection` はあるが、`ShapeListModel`・`mfciterators.h`・UTF-8 の変換はない)。**場面 4 (3 回目。最新) と、場面 5 の直後は、まだ保存していない。** 残したいときは、`MiniCad.after-scene4b` のような別名へ保存する (`after-scene4` は上書きしない)。`MiniCad` は git のリポジトリになったので、保存・戻しの両方で、`/XD` に `.git` を足す (第 7 節)。
 - **ブランチ運用の規則 (v2.127.0) は、既存のプロジェクト (`MiniCad` など) には入らない** (`CLAUDE.md` は、すでにあれば上書きしない)。**ブランチ切り替え後の VS の再読み込みを、`vs-debug` (DTE) で自動化する案は、見送り** (メモリに記録済み。蒸し返さない)。
@@ -73,6 +73,9 @@
 - **Red の確定が、`cpp-test-first` の承認の場面。** 場面 2 の `/ui-test-first` は、計画の表 (部品・規則 ID・進め方) を出す。様式が違う。
 - **`mfc-check` の `LAY001` は、設計のミスを、実装のあとに検出して、直させた。** 台本の見せ場になる。ひな形と規則に書いたので、次からは、計画の段階で、避けられるはず。
 - **許可プロンプトは、10 回以上出る** (`"$PWD"` を含むコマンドは、事前に確かめられない判定)。対策: `MiniCad\.claude\settings.local.json` に、スキルのスクリプトだけの許可 (`Bash(bash /home/shigene_makoto/.claude/skills/*)`・`Bash(python3 -I /home/shigene_makoto/.claude/skills/*)`・`Bash(cat /tmp/claude-1000/*)`)。`.claude` は `robocopy /XD` で除外されるので、戻しても残る。auto mode は、Red が飛ぶので、避ける。場面 5 では、許可プロンプトは出なかった (設定か許可が効いていた)。
+- **modified の扱いは、新規・開く・保存の 3 経路すべてで確かめる。** 演者は、「開いただけでは modified にしない」を `OnOpenDocument` だけで守り、新規 (`OnNewDocument`) を見落とした。`SampleDoc` は exe 側にあり、ユニットテストの対象外なので、実機で見つかった。
+- **PR の作成は、WSL の `gh` (v2.128.0)。** Windows の `gh` は、入っていなくてよい。`gh` を使うコマンドは、`allowed_domains` に `github.com` と `api.github.com` の両方。
+- **観察側の読み違い (記録):** `SampleDoc` に `DeleteContents` のオーバーライドがないのに、「`CDocument::OnNewDocument` の中の `DeleteContents()` が、すでにモデルを消すので、`m_model.Clear()` は重複」と案内した。誤りだった。演者は、オーバーライドを足して、正しく直した。MFC の標準の関数が、何をするかは、自分のクラスが上書きしているかを、先に確かめる。
 
 ## 7. 落とし穴 (この日に分かったこと。前日の文書に追加)
 - **`robocopy /MIR` で戻すと、戻し先にあって、戻し元にないファイルは、消える。** `mfciterators.h` は、`MiniCad.after-scene3` の直下に入れてある。`MiniCad` が git のリポジトリになったので、`.git` もミラーされる (戻し先の `.git` が、スナップショットの `.git` に置き換わる。なければ、消える)。リポジトリにしたプロジェクトでは、`/XD .vs .claude .claude-logs .remember .git`。
