@@ -8,7 +8,8 @@
 #   status                                     読み取りだけ。BRANCH / UPSTREAM / REMOTE / AHEAD / BEHIND / UNCOMMITTED / push される予定のコミット
 #   fetch [<リモート名>]                       省略すると、すべてのリモート
 #   push [remote=<名前>] [set-upstream] [allow-main]   現在のブランチだけを、同じ名前で push する
-# 持たない操作 (フラグに書かれても、断る): 強制 push・ブランチやタグの削除・タグの一括 push・mirror・pull・merge・rebase。
+#   remote-add <URL>                           リモート origin を、まだなければ追加する (GitHub の HTTPS の URL だけ。ほかの操作と併用しない)
+# 持たない操作 (フラグに書かれても、断る): 強制 push・ブランチやタグの削除・タグの一括 push・mirror・pull・merge・rebase・origin の付け替え (別の URL の origin がすでにあれば、断る)。
 # 結果: git_result.txt = OK / AUTH_REQUIRED / REJECTED / FAILED (最後に書く)。git_output.txt (事実)、失敗時のみ git_error.log。
 
 $script:GitTimeoutSec = 120   # git の 1 コマンドの上限。超えたら、プロセスを終了させる (認証の待ち・ネットワークの停止で、ウォッチャーが固まらないように)
@@ -239,6 +240,30 @@ function Invoke-GitPushOp([string]$gitExe, [string]$remote, [bool]$setUpstream, 
     return (New-GitResult $true "OK" $done)
 }
 
+# remote-add: origin が、まだなければ、追加する。GitHub の HTTPS の URL だけ (認証情報・クエリ・SSH・ほかのホストは、断る)。名前は origin だけ。
+# 追加は .git/config への書き込み。Claude Code のサンドボックスの実行中は、config.lock が見えて、失敗する (上流の設定と同じ)。
+# 1 回だけ試し、だめなら、結果を返したあとに、再試行する (Complete-GitRemoteAdd)。
+$script:GitRemoteUrlPattern = '^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$'
+function Invoke-GitRemoteAddOp([string]$gitExe, [string]$url) {
+    if (-not $url -or $url -notmatch $script:GitRemoteUrlPattern -or $url -match '\.\.|/\.[A-Za-z0-9]|\.lock$') {
+        return (New-GitResult $false "FAILED" @("REFUSED: remote-add takes a GitHub HTTPS URL only (https://github.com/<owner>/<name>[.git]; no credentials, no SSH, no other host)."))
+    }
+    $top = Get-GitLine $gitExe @("rev-parse", "--show-toplevel")
+    if (-not $top) { return (New-GitResult $false "FAILED" @("FAILED: not a git repository: $TargetDir")) }
+    $remotes = Invoke-GitProc $gitExe @("remote")
+    if (@($remotes.Out) -contains "origin") {
+        $cur = Get-GitLine $gitExe @("remote", "get-url", "origin")
+        $norm = { param($u) ($u -replace '\.git$', '').ToLowerInvariant() }
+        if ((& $norm $cur) -eq (& $norm $url)) { return (New-GitResult $true "OK" @("REMOTE_EXISTS: origin is already set to the same URL ($(Hide-GitUrlSecret $cur)). Nothing was changed.")) }
+        return (New-GitResult $false "FAILED" @("REFUSED: origin already exists with a different URL ($(Hide-GitUrlSecret $cur)). It is not replaced by this tool. The user changes it in Visual Studio or with git remote set-url."))
+    }
+    $r = Invoke-GitProc $gitExe @("remote", "add", "origin", $url)
+    $now = Get-GitLine $gitExe @("remote", "get-url", "origin")
+    if ($r.Code -eq 0 -and $now) { return (New-GitResult $true "OK" @("REMOTE_ADDED: origin $url")) }
+    $script:GitDeferredRemote = @{ Url = $url }
+    return (New-GitResult $true "OK" @("REMOTE_PENDING: origin could not be written while this command was running (.git/config is locked; $(($r.Out | Select-Object -First 1) -join ' ')). It is added right after this result is returned. Run --status to check."))
+}
+
 # フラグの行を、上から実行する。失敗したら、そこで止める。戻り値: @{ Ok; Marker; Lines }
 function Invoke-GitOps([string[]]$flagLines) {
     $gitExe = Find-GitExe
@@ -274,8 +299,16 @@ function Invoke-GitOps([string[]]$flagLines) {
                 if (-not $r.Ok) { return @{ Ok = $false; Marker = $r.Marker; Lines = ($out + $r.Lines) } }
                 $out += $r.Lines
             }
+            'remote-add' {
+                if ($flagLines.Count -gt 0 -and @($flagLines | Where-Object { $t = ([string]$_).Trim(); $t -and -not $t.StartsWith("#") -and ($t -split '\s+')[0] -notin @('remote-add', 'status') }).Count -gt 0) {
+                    return @{ Ok = $false; Marker = "FAILED"; Lines = ($out + @("REFUSED: remote-add is not combined with fetch / push (run it alone; push in a later run).")) }
+                }
+                $r = Invoke-GitRemoteAddOp $gitExe $(if ($rest.Count -eq 1) { [string]$rest[0] } else { "" })
+                if (-not $r.Ok) { return @{ Ok = $false; Marker = $r.Marker; Lines = ($out + $r.Lines) } }
+                $out += $r.Lines
+            }
             default {
-                return @{ Ok = $false; Marker = "FAILED"; Lines = ($out + @("REFUSED: unknown operation: $op (only status / fetch / push exist)")) }
+                return @{ Ok = $false; Marker = "FAILED"; Lines = ($out + @("REFUSED: unknown operation: $op (only status / fetch / push / remote-add exist)")) }
             }
         }
     }
@@ -298,8 +331,25 @@ function Complete-GitUpstream {
     Write-Host "[git] the upstream of $($d.Branch) could not be set within 30 s: $(($r.Out | Select-Object -First 1) -join ' ')" -ForegroundColor Yellow
 }
 
+# 結果を返したあとの、origin の追加 (Complete-GitUpstream と同じ理由)。最大 30 秒、1 秒おきに試す。
+function Complete-GitRemoteAdd {
+    $d = $script:GitDeferredRemote
+    $script:GitDeferredRemote = $null
+    if (-not $d) { return }
+    $gitExe = Find-GitExe
+    if (-not $gitExe) { return }
+    for ($try = 1; $try -le 30; $try++) {
+        Start-Sleep -Seconds 1
+        $r = Invoke-GitProc $gitExe @("remote", "add", "origin", $d.Url)
+        $now = Get-GitLine $gitExe @("remote", "get-url", "origin")
+        if ($now) { Write-Host "[git] remote added: origin $(Hide-GitUrlSecret $now) (after $try s)" -ForegroundColor DarkGray; return }
+    }
+    Write-Host "[git] origin could not be added within 30 s: $(($r.Out | Select-Object -First 1) -join ' ')" -ForegroundColor Yellow
+}
+
 function Invoke-GitFlag([string[]]$flagLines) {
     $script:GitDeferredUpstream = $null
+    $script:GitDeferredRemote = $null
     try {
         $r = Invoke-GitOps $flagLines
     } catch {
@@ -313,4 +363,5 @@ function Invoke-GitFlag([string[]]$flagLines) {
         Write-GitMarker $r.Marker
     }
     Complete-GitUpstream
+    Complete-GitRemoteAdd
 }
