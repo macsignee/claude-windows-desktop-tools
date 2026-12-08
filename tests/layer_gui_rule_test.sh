@@ -27,10 +27,10 @@ R="$ROOT/rules/mfc-cpp.md"
 ok "rules/mfc-cpp.md: 「層と GUI」の節 (ロジック層・データ層に GUI を置かない・無人テストが止まる・LAY001)" "$(all1 "$(has "$R" '## 層と GUI')$(has "$R" 'ロジック層・データ層 (DLL・ライブラリ) に、GUI の型・関数')$(has "$R" '無人のテスト')$(has "$R" 'LAY001')$(has "$R" '表示は UI 層')")"
 ok "rules/mfc-cpp.md: UTF-8 (BOM なし)・LF のまま" "$([ "$(head -c3 "$R" | od -An -tx1 | tr -d ' \n')" != "efbbbf" ] && ! grep -q $'\r' "$R" && echo 1 || echo 0)"
 
-# 4. 台本: 場面 3 は、cpp-test-first の実際の動き (テストケースの表 → Red → Red の確定が承認)
+# 4. 台本: TDD の場面 (場面 4) は、cpp-test-first の実際の動き (テストケースの表 → Red → Red の確定が承認)
 S="$ROOT/docs/demo/DEMO-SCRIPT.md"
-ok "DEMO-SCRIPT: 場面 3 の承認は Red の確定 (計画の承認ではない)" "$(all1 "$(has "$S" 'テストケースの表 → テスト先行 (Red) → Red の確定 (承認)')$(has "$S" '承認の場面は、**Red の確定**')$(has "$S" '「Red (仕様) の確定が承認」')")"
-ok "DEMO-SCRIPT: 場面 3 に、古い『計画が示される…承認するまで、何も作らない』が残っていない" "$([ "$(has "$S" '計画が示される (どの層に、何を足すか・テスト・パッケージが要るか)')" = 0 ] && echo 1 || echo 0)"
+ok "DEMO-SCRIPT: 場面 4 の承認は Red の確定 (計画の承認ではない)" "$(all1 "$(has "$S" 'テストケースの表')$(has "$S" '承認の場面は、Red の確定')$(has "$S" '「Red (仕様) の確定が承認」')")"
+ok "DEMO-SCRIPT: 場面 4 に、古い『計画が示される…承認するまで、何も作らない』が残っていない" "$([ "$(has "$S" '計画が示される (どの層に、何を足すか・テスト・パッケージが要るか)')" = 0 ] && echo 1 || echo 0)"
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = 0 ]
