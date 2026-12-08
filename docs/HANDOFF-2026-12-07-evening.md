@@ -2,7 +2,7 @@
 
 **最新の引き継ぎは、この文書。** `docs/HANDOFF-2026-12-07.md` (昼。場面 2〜5 の実測と、見直しの論点。**その第 3 節 (課題 14 件を「未着手」とした記述) は、この文書の第 3 節で置き換わった**)、`docs/HANDOFF-2026-12-06-night.md`、`docs/HANDOFF-2026-12-06.md`、`docs/HANDOFF-2026-12-05.md` 以前は、そのまま有効 (その上に重ねて読む)。デモの台本は `docs/demo/DEMO-SCRIPT.md`、準備と依頼文の台本は `docs/demo/DEMO-PREP.md`、場面 2 の要件の全文は `docs/demo/requirement-A.txt`。
 
-リポジトリ: `macsignee/claude-windows-desktop-tools` (WSL: `~/src/claude-windows-desktop-tools`)。**main は v2.128.0** (最後のマージは PR #408、`5b24fde`。PR の作成を WSL の `gh` に寄せた。第 4 節 3)。**配布済み** (`~/.claude/skills/new-solution/VERSION` が 2.128.0、`~/.claude/skills/vs-debug/VERSION` 2.127.1 以上、`~/.claude/skills/build-test-loop/VERSION` 2.127.2 以上、`~/.claude/rules/mfc-cpp.md` に「層と GUI」の節)。
+リポジトリ: `macsignee/claude-windows-desktop-tools` (WSL: `~/src/claude-windows-desktop-tools`)。**main は v2.129.0** (最後のマージは PR #413。`origin` の追加を `git-remote` の `--remote-add` に任せた。第 4 節 6。その前は v2.128.0・PR #408 で、PR の作成を WSL の `gh` に寄せた。第 4 節 3)。**配布済み** (`~/.claude/skills/new-solution/VERSION` が 2.128.0、`~/.claude/skills/vs-debug/VERSION` 2.127.1 以上、`~/.claude/skills/build-test-loop/VERSION` 2.127.2 以上、`~/.claude/rules/mfc-cpp.md` に「層と GUI」の節)。
 
 ## 0. 次のセッションの、最初の依頼文
 ```
@@ -62,8 +62,11 @@
    - **R18 の実機確認: 合格。** `/new-solution` を WPF 2 回 (`R18Wpf1`・`R18Wpf2`)、WinForms 1 回 (`R18Wf1`)、計 3 回行い、`MSBUILD_COMMON_DIR` とウォッチャーの質問は、**3 回とも出なかった** (`MSBUILD_COMMON_DIR` は、完了報告の「注意」欄の 1 行だけ)。ベースラインは、WPF が 4 passed、WinForms が 13 passed。再発なし (v2.125.19 の直しは効いている)。ウォッチャー停止時の `WATCHER_NOT_RUNNING` の報告は、試していない (3 回とも動いていた)。
    - **`git-publish` の改善点 4: 対応済み** (PR #410)。ローカルのマージ済みブランチ 24 本: 削除済み。確認用フォルダと GitHub の `claude-gp-check-1〜4`: 削除済み。
    - **JSON の文字コード (D): 実施しない。** JSON ライブラリの問題で、このシステムとは関係がない (第 3 節の「未実施」は、この意味)。
-   - **見つかった軽微な点 (直すかは未決):** (a) 完了報告の層の表記が、回によって `dll` と `data`/`logic` に揺れる。(b) 「git リポジトリではないので変更ファイルの確認はスキップ」の一文が、末尾に出る回がある。(c) `/new-solution` の「次の行動」に、「先にテストを書いて」(TDD、Red から) の案内がない。作成直後のベースラインが Green で、Red がないのは仕様 (Red は `cpp-test-first` / `csharp-test-first` の機能追加の手順)。
-6. **`ui-test-first` の `SKILL.md` は、21,867 バイト (上限 22,000)。** 余裕は 133 バイト。足すときは、同じ量を、別の場所から削るか、`references/` へ移す。`build-test-loop` は 19,566 バイト (上限 21,000)。
+   - **見つかった軽微な点:** (a) 完了報告の層の表記が、回によって `dll` と `data`/`logic` に揺れる → **直した** (v2.128.1、PR #412。.NET は役割、C++ は `--layer-kind` の値)。(b) 「git リポジトリではないので変更ファイルの確認はスキップ」の一文が、末尾に出る回がある → **見送り** (この Skill の外の規則から出る)。(c) `/new-solution` の「次の行動」に、「先にテストを書いて」(TDD、Red から) の案内がない → **直した** (v2.128.1)。作成直後のベースラインが Green で、Red がないのは仕様 (Red は `cpp-test-first` / `csharp-test-first` の機能追加の手順)。
+6. **`origin` の追加を、Claude に任せられるようにした (v2.129.0、PR #413。配布済み、ウォッチャーは再起動済み)。** きっかけ: `git-publish` で、`.git/config` に書けない (サンドボックスが拒む) ため、`git remote add origin <URL>` の実行をユーザーに頼んでいた。`git_once.sh --remote-add <URL>` とウォッチャーの `remote-add` で、Windows の git.exe が付ける。**GitHub の HTTPS の URL だけ**・名前は `origin` だけ・`origin` がなければ追加・同じ URL なら `REMOTE_EXISTS`・**別の URL なら断る (付け替えない)**・`--fetch` / `--push` / `--status` と併用しない。実行中は `.git/config` が書けないことがあるので、そのときは結果を返したあとに追加する (`REMOTE_PENDING`、最大 30 秒の再試行)。`git-publish` の手順 6 と `references/github.md` は、これを使う (手動のコマンドは、それでも付かないときだけ)。
+   - **実機の確認 (2026-12-08): すべて合格。** (1) `--remote-add` で新しく付ける (`REMOTE_ADDED`。1 回目で付いた)・同じ URL (`REMOTE_EXISTS`)・別の URL (断られ、`origin` は変わらない)。(2) **`git-publish` の (a) の経路 (`RemoteAdd2`):** `gh repo create` のあと、`REMOTE_PENDING` と出て、少し待って `origin` が付いたことを確かめ、手動のコマンドを頼まれずに、最初のコミット (`.gitattributes` だけ) を push し、`origin/main` の上流まで設定された (`AHEAD` / `BEHIND` ともに 0)。**これで、`REMOTE_PENDING` の再試行の経路も、実機で通った。**
+   - **分かったこと:** 演者は、依頼文に「`origin` に URL を」とあったので、最初に `origin` を名前として渡して断られ、スキルを読み直して URL だけにした。スキルの不具合ではないが、依頼文は「`--remote-add` に URL を渡して」と書くとよい。
+7. **`ui-test-first` の `SKILL.md` は、21,867 バイト (上限 22,000)。** 余裕は 133 バイト。足すときは、同じ量を、別の場所から削るか、`references/` へ移す。`build-test-loop` は 19,566 バイト (上限 21,000)。
 
 ## 5. 状態
 - **`MiniCad` (`ClaudePlayground\MiniCad`) は、場面 5 の稽古の直後の状態。** 場面 4 (3 回目) の完了後に、`git init -b main` と最初のコミット `279e8ea` (103 ファイル。GitHub には上げていない) をして、そのあと、`LogicLayer/AttributeScreenModel.cpp` の `SetLineWidth` の判定を `IsLineWidthInRange` (無名名前空間の関数) に切り出した。**未コミットの変更がある** (夕方の確認のあと、3 ファイル: `AttributeScreenModel.cpp`・`SampleDoc.cpp`・`SampleDoc.h`。後 2 つは、新規ドキュメントが modified になる不具合の修正。第 4 節 3)。 ソリューション全体のビルドと、37 件のテスト (`DataLayerTest` 10・`LogicLayerTest` 27) が通る。**デバッグは、「続けて」で再開したまま。止めるのは、ユーザー (Shift+F5)。**
