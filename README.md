@@ -67,8 +67,8 @@ Skill は 16 個ある。**スラッシュで打って起動するもの**と、
 - **`ui-design-review`** (依頼文 / スラッシュ): 画面を、UI ガイドラインに沿って、設計・レビューする。
 - **`add-package`** (依頼文): NuGet・vcpkg・GitHub のソースで、ライブラリを足す。
 - **`vs-debug`** (依頼文): Visual Studio で、ソリューションを開く・前面に出す・ブレークポイントを置く・デバッグ実行する。VS の未保存の編集と、ぶつからないように、編集の前に確認する (→ 「2-8」)。
-- **`git-remote`** (依頼文): 「push して」「fetch して」。**Windows の `git.exe` を、ウォッチャーに実行させる** (認証は VS の Git と同じ。GitHub 以外のリモートでも通る)。強制 push・削除・pull・merge は、持たない。コミットは、WSL の `git` (ユーザーが頼んだとき)。
-- **`git-publish`** (依頼文): 「このフォルダを GitHub に上げて」。**フォルダを、新しいリポジトリにして、push するまで**を、1 回の依頼で行う (確認 → 計画を 1 回承認 → `git init -b main` → `.gitattributes` → コミット前の確認 → 最初のコミット → `gh repo create` (または `git remote add`) → `git-remote` で push)。可視性の既定は非公開。GitHub 版だけ (Azure DevOps は、まだない)。
+- **`git-remote`** (依頼文): 「push して」「fetch して」。**Windows の `git.exe` を、ウォッチャーに実行させる** (認証は VS の Git と同じ。GitHub 以外のリモートでも通る)。`origin` が無いときの追加 (`--remote-add <URL>`。GitHub の HTTPS の URL だけ。別の URL の `origin` は付け替えない) も、ここで行う (v2.129.0)。強制 push・削除・pull・merge は、持たない。コミットは、WSL の `git` (ユーザーが頼んだとき)。
+- **`git-publish`** (依頼文): 「このフォルダを GitHub に上げて」。**フォルダを、新しいリポジトリにして、push するまで**を、1 回の依頼で行う (確認 → 計画を 1 回承認 → `git init -b main` → `.gitattributes` → コミット前の確認 → 最初のコミット → `gh repo create` (または、URL を渡されたとき `git-remote` の `--remote-add`) → `git-remote` で push)。可視性の既定は非公開。GitHub 版だけ (Azure DevOps は、まだない)。
 
 ### 2-2. 起動のしかた
 
@@ -137,7 +137,7 @@ Skill の起動には、スラッシュで打つものと、依頼文から自�
 
 - **`/brainstorm`**: 壁打ちで、考えを整理して、`docs/ideas/` にメモを残す。
 - **`/update-from-ideas`**: メモを整理して、仕様書 `docs/specs/` を作る・更新する。
-- **`/add-feature`**: 仕様書から、計画 → 承認 → Red → Green → 検証、まで進める。
+- **`/add-feature`**: 仕様書から、計画 → 承認 → Red → Green → 検証、まで進める (v1.10.0 以降、計画で、状態を持つ項目の局面ごとの行を求める。→ 「2-5」)。
 - この 3 つは、**このリポジトリの Skill (`cpp-test-first`、`csharp-test-first`、`build-test-loop` など) と scripts を、前提にする。**
 - **このリポジトリに残る、仕様書とのつなぎ**: `/new-solution --spec <仕様書>` と `new_solutions.py` が、仕様書 (`docs/specs/*.md`。「## 構成案」「具体例」「境界値と異常系」) を読んで、器と、テストケースの種を作る。
   - 仕様書の形式は、このリポジトリが読む側。**仕様書の読み取りは 2 か所にある** (ここの `skills/new-solution/scripts/spec_import.py` と、`claude-spec-workflow` の `skills/feature-spec/scripts/spec_report.py` の `parse_spec`)。意図した重複なので、変えるときは両方を同時に直し、共有の fixture (同じ入力) で、同じ結果になることを、両方のテストで確かめる。
@@ -151,6 +151,7 @@ Skill の起動には、スラッシュで打つものと、依頼文から自�
   - サイクルの粒度: 1 タスク (1 つの層) ごとに、テスト 3〜8 件をまとめて書いて、Red → Green を回す。テスト 1 件ごとの往復ではない (ビルドとテストが、ウォッチャー経由で、数十秒〜数分かかるため)。
   - 整理 (リファクタリング) は、必要なときだけ、テストを変えずに行う。
   - `CLAUDE.md` の設定が `テスト: なし` のときは、テスト先行ではなく、「実装 → ビルド確認 → 手動確認」で進む (TDD ではない)。
+  - **状態を持つ項目は、局面ごとに洗い出す (v2.130.0)。** 画面や文書が持つ値・フラグ・選択などは、仕様に書かれた局面だけでなく、起動直後・新規作成・読み込み・編集・保存・取り消し / やり直し・全消去 / リセット・終了の各局面で、期待する状態を決め、局面ごとの行をテストケースの表に足す。コードから、状態を書き換える箇所と、通知を受けて書き換える箇所を逆引きする。フレームワークによらない手順で、`build-test-loop/references/state-paths.md` に書いてある (`cpp-test-first`・`csharp-test-first`・`/add-feature` の計画が読む)。単体テストできない層の局面は、手動の確認項目か UI テストの行にする。
 - **`cpp-test-first`**: Windows デスクトップの C++ (MFC・Win32・DLL) で、GoogleTest のテストを先に書き、スタブで Red を確認する。Red のあと、`test_guard.py` で、テストの改変を検出する。
   - 頼み方: 「先にテストを書いて」「TDD で」など。
   - スクリプト: `add_layer.py <SLN_DIR> <Name> [--kind dll|lib|mfc-ext-dll|mfc-std-dll] [--tests none|gtest] [--tests-only] [--namespace NS] [--uses OTHER ...]` (層と、そのテストを足す)。
@@ -236,8 +237,8 @@ Visual Studio (2022 / 2026) とは、次の 4 つの形でつながる。
   - **編集の競合:** VS と Claude が、同じファイルを、同時に編集すると、片方の変更が消える。**ファイルを編集する前に、`--status` で、VS の未保存の編集 (`DIRTY:`) を確かめる。** 未保存の編集があるファイルは、編集せずに、聞く。編集のあとは、VS が外部の変更を読み込む設定なら、何もしない。そうでなければ、`--reload` (未保存の編集がないものだけ、開き直す)。VS が 2 つ以上開いているときは、止まって聞く。
   - スクリプト: `vs_once.sh <solution_dir> [--status] [--changes] [--break 相対パス:行] [--clear] [--reload] [--debug] [--inspect] [--output [行数]] [--step over|into|out [歩数]] [--continue] [--pause] [--eval "<式>"]`。`HOST_VERSION` 2.90.0 以降のウォッチャーが要る (`--inspect` / `--output` は 2.99.0 以降、`--step` / `--continue` / `--pause` / `--eval` は 2.101.0 以降)。
 - **VS と、同じ設定で、ビルドされる。** 生成するソリューションの `Directory.Build.props` / `.targets` は、薄い (共通の設定は、外の正本 `msbuild-common` を読む。→ 「3-2」)。VS で開いても、ウォッチャーでビルドしても、同じ設定になる。MFC のメインは、ウィザードの構成 (補助ファイル・`res\`・フィルターなど) に合わせてあり、VS のリソース ビューで、開ける (日本語の `.rc` は、UTF-8 (BOM 付き)・`#pragma code_page(65001)`)。
-- **Git を、VS と WSL の両方で操作するときの決まり (`rules/git-wsl.md`)。** 改行・文字コードは、`.gitattributes` (`* text=auto eol=crlf`) が決める。WSL の `git` は、`core.autocrlf false`・`core.fileMode false` にする。**VS が Git を操作している間は、WSL の `git` を動かさない** (`index.lock`)。WSL で `git switch` / `git restore` したら、VS で「すべて再読み込み」する。`git commit` は、ユーザーが頼んだときだけ。`/new-solution --check-git` が、状態を点検する。
-- **新しいリポジトリを作って push する (`git-publish`)。** フォルダを、GitHub の新しいリポジトリにして、push するまでを、1 回の依頼で行う。リモートの作成は WSL の `gh`、push は `git-remote` (Windows の `git.exe`)。`.gitattributes` は、最初のコミットの前に足す。コミット前に、空ファイル・ビルド出力・改行・`user.name` を確かめ、問題があれば止まって聞く。可視性の既定は非公開。
+- **Git を、VS と WSL の両方で操作するときの決まり (`rules/git-wsl.md`)。** 改行・文字コードは、`.gitattributes` (`* text=auto eol=crlf`) が決める。WSL の `git` は、`core.autocrlf false`・`core.fileMode false` にする。**VS が Git を操作している間は、WSL の `git` を動かさない** (`index.lock`)。WSL で `git switch` / `git restore` したら、VS で「すべて再読み込み」する。`git commit` は、ユーザーが頼んだときだけ。`/new-solution --check-git` が、状態を点検する。**ブランチと PR (v2.127.0・v2.128.0):** 作業ごとに `git switch -c` でブランチを切り、`main` に直接コミットしない。「PR を作って」と頼まれたら、push 済みを `git-remote` で確かめ、**WSL の `gh`** で作る (`allowed_domains` に `github.com` と `api.github.com`。Windows の `gh` は要らない)。マージ・pull・rebase は、ユーザー (VS)。生成する `CLAUDE.md` にも、この規則が入る (既存のプロジェクトには入らない)。
+- **新しいリポジトリを作って push する (`git-publish`)。** フォルダを、GitHub の新しいリポジトリにして、push するまでを、1 回の依頼で行う。リモートの作成は WSL の `gh`、`origin` の追加と push は `git-remote` (Windows の `git.exe`。`.git/config` は、サンドボックスで書けないため。`REMOTE_PENDING` と出たら、結果を返したあとに追加される)。`.gitattributes` は、最初のコミットの前に足す。コミット前に、空ファイル・ビルド出力・改行・`user.name` を確かめ、問題があれば止まって聞く。可視性の既定は非公開。
 
 ### 2-9. パッケージの追加
 
@@ -380,10 +381,10 @@ install/install.sh --rules-only --rules-dir <プロジェクト>/.claude/rules \
 | ウォッチャーと結果の変換 | `fake_watcher`、`host_tools_static`、`harness_note` (`RESULT_INFO` と `NOTE`)、`loop_hardening` (止めどき)、`summarize_build_log`、`summarize_test_log`、`gtest_once`、`uitest_once`、`project_scope` (`--project`) |
 | ソリューションの生成 | `new_solution` (C++)、`mfc_class_names` (MFC の自作クラスに `C` 接頭辞を付けない)、`new_solution_wpf`、`new_solution_winforms`、`new_solution_csharp_dll`、`new_solution_spec_import`、`spec_import_format2` (仕様書の形式 1・2 の読み取り)、`new_solutions`、`ui_tests_gen` |
 | 層・プロジェクトの追加 | `add_layer`、`add_project`、`add_project_skill` (`/add-project` と `solution_state.py`)、`add_reference`、`add_ui_host`、`add_common`、`win32_platform` |
-| テスト先行と、テストの検査 | `test_guard` (`snapshot` / `check` / `audit`)、`ui_test_first_skill`、`fix_policy` |
+| テスト先行と、テストの検査 | `test_guard` (`snapshot` / `check` / `audit`)、`ui_test_first_skill`、`fix_policy`、`state_paths_rule` (状態の経路の洗い出し) |
 | 静的検査 | `mfc_check`、`mfc_lib`、`mfc_cobject_rules`、`mfc_screen_model`、`mfc_wizard_layout`、`mfc_sdi_wizard_look`・`mfc_mdi_wizard_look` (SDI・MDI の初期状態)、`mfc_app_commands`、`wpf_check`、`winforms_check`、`wpf_menu_note`、`ui_guideline_check` |
 | パッケージ | `package_once`、`cpp_pkg` |
-| Visual Studio・Git・MSBuild の共通設定 | `vs_once` (`vs-debug`)、`git_once` (`git-remote`)、`git_wsl_rule`、`git_publish_skill` (`git-publish`)、`msbuild_common`、`new_solution_common` |
+| Visual Studio・Git・MSBuild の共通設定 | `vs_once` (`vs-debug`)、`git_once` (`git-remote`)、`git_wsl_rule`、`git_branch_rule` (ブランチと PR の規則)、`git_publish_skill` (`git-publish`)、`msbuild_common`、`new_solution_common` |
 | 規約・道具・文書 | `rules_split`、`convert_utf8_bom`、`fix_cpp_encoding`、`skill_paths`、`usage_guide` (`docs/USAGE.md` と Skill の一覧のずれ)、`claude_md_size` (生成する `CLAUDE.md` の長さ。v2.105.0)、`token_report` (`tools/token_report.py`) |
 
 (各ファイルの名前は、`<名前>_test.sh`。)
