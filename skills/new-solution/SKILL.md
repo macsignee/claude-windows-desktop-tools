@@ -116,13 +116,13 @@ disable-model-invocation: true
    ```
    作成しました: <名前>.slnx (<フォルダのパス>)
    - メイン: <名前> (<種類。MFC ダイアログ / MFC SDI / WinForms / WPF など>)
-   - 層: <名前 (種類)> を列挙。なければ「なし」
+   - 層: <名前 (種類)> を列挙。なければ「なし」。種類は、.NET は役割 (data / logic / viewmodel)、C++ は `--layer-kind` の値 (dll / lib など)。ビルド形式の dll は、.NET では書かない
    - テスト: <フレームワーク> — <テストのプロジェクト名>。なければ「なし」
    - UI テスト: <プロジェクト名> (ビルド → テストには含めない。別に実行する) / なし
    - GoogleTest の方式: <auto / vcpkg / source>    ← C++ のときだけ書く。C++ 以外は、この行ごと書かない
    - ベースライン確認: <PASSED の 2 行目をそのまま。例: build: SUCCESS / tests: 13 passed (...)>
    - 設定: CLAUDE.md に記録済み
-   次の行動: 仕様書があれば /add-feature。なければ /brainstorm (メモ) → /update-from-ideas (正式な仕様書)
+   次の行動: 仕様書があれば /add-feature。なければ /brainstorm (メモ) → /update-from-ideas (正式な仕様書)。テストを先に書く (Red から) なら「先にテストを書いて」と頼む
    注意 (該当するものだけ。文面は、そのまま使う):
    - Visual Studio で <名前>.slnx を開いて、問題がないか確認する
    - (メインが exe のとき) 実行 (F5) で「有効な Win32 アプリケーションではありません」と出たら、メインを右クリックして「スタートアッププロジェクトに設定」で選び直す (.vs/ の個人の設定が、DefaultStartup より優先されるため)

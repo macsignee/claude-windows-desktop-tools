@@ -2,6 +2,16 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.128.1] 2026-12-08 (`new-solution`: 完了報告の様式を 2 点直した。層の種類の書き方・「次の行動」の TDD の案内)
+
+- **きっかけ:** R18 の実機確認 (WPF 2 回・WinForms 1 回。質問は出ず、合格) で、報告に 2 点の気づきがあった。
+- **変えたこと (`skills/new-solution/SKILL.md` の手順 7 の様式。2 行):**
+  1. **「層」:** 種類の書き方を足した。.NET は役割 (data / logic / viewmodel)、C++ は `--layer-kind` の値 (dll / lib など)。回によって `dll` と `data`/`logic` に揺れていた。
+  2. **「次の行動」:** 「テストを先に書く (Red から) なら「先にテストを書いて」と頼む」を足した。作成直後のベースラインが Green で、Red がないのは仕様 (Red は `cpp-test-first` / `csharp-test-first` の機能追加の手順)。
+- **テスト:** `tests/new_solution_test.sh` に 2 件。
+- **見送り:** 報告の末尾に出る「git リポジトリではないので…」の一文は、この Skill の外の規則から出るので、直さない。
+- **既存のプロジェクトには関係しない** (報告の様式だけ。配布すれば効く)。
+
 ## [2.128.0] 2026-12-07 (`new-solution`・`rules/git-wsl.md`・`docs/USAGE.md`: PR の作成を、Windows の `gh` (ユーザー) から、WSL の `gh` (「PR を作って」と頼んだとき、Claude) に変えた)
 
 - **きっかけ:** `docs/USAGE.md` の `gh pr create` (PowerShell) を実機で確かめた。(1) このマシンの Windows には `gh` が入っていなかった。(2) Windows PowerShell 5.1 は、BOM なしの `PR.md` を `Get-Content` で読むと、日本語が化ける (`-Encoding UTF8` を付ければ読める)。(3) 一方、WSL の `gh` は、`allowed_domains` (`github.com` と `api.github.com`) を付ければ、サンドボックスから GitHub に届き、日本語のタイトルと本文が化けずに PR になった (使い捨ての PR で確認。閉じた)。PR の作成は、作業フォルダを書き換えないので、ユーザーの操作にする理由がない。

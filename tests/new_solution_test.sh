@@ -422,7 +422,8 @@ python3 "$NEW" "$D" --type console --layers logic,data --tests gtest --gtest vcp
 check "console (MFC でないメイン): 層の既定は、通常の DLL のまま (UseOfMfc なし、<名前>Api.h)" bash -c "v='$D/LogicLayer/LogicLayer.vcxproj'; ! grep -q 'UseOfMfc' \$v && ! grep -q '_AFXEXT' \$v && [ -f '$D/LogicLayer/LogicLayerApi.h' ]"
 check "SKILL.md: --layer-kind の既定は、メインが MFC のとき mfc-ext-dll (MFC 三層)。標準 DLL・通常の DLL は、明示して指定する" bash -c "s='$REPO/skills/new-solution/SKILL.md'; grep -q 'メインが MFC のとき' \"\$s\" && grep -q '既定' \"\$s\" && grep -q 'MFC 三層' \"\$s\""
 check "SKILL.md (R18): 手順 6 は、質問せずに実行する。ウォッチャーも MSBUILD_COMMON_DIR も確認しない" bash -c "grep -q '^6\. \*\*ベースラインを確認する (質問せずに、そのまま実行する。ウォッチャーも \`MSBUILD_COMMON_DIR\` も、確認しない' '$REPO/skills/new-solution/SKILL.md'"
-
+check "SKILL.md (v2.128.1): 報告の様式の「層」に、種類の書き方 (.NET は役割、C++ は --layer-kind の値) がある" bash -c "grep -q '^   - 層: .*種類は、.NET は役割 (data / logic / viewmodel)、C++ は \`--layer-kind\` の値' '$REPO/skills/new-solution/SKILL.md'"
+check "SKILL.md (v2.128.1): 報告の「次の行動」に、「先にテストを書いて」の案内がある" bash -c "grep -q '^   次の行動: .*「先にテストを書いて」と頼む' '$REPO/skills/new-solution/SKILL.md'"
 echo
 if [ "$fail" -eq 0 ]; then echo "すべて OK"; else echo "失敗あり"; fi
 exit "$fail"
