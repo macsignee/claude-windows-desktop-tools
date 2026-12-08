@@ -41,6 +41,17 @@ bad --status --push;            ok "BAD_ARGS: --status cannot be combined with o
 OUT="$(bash "$SCRIPT" "$T/none" --status 2>&1)"; RC=$?
 ok "BAD_ARGS: the solution dir must exist" "$([ $RC = 2 ] && echo 1 || echo 0)"
 bad --timeout abc --status;     ok "BAD_ARGS: --timeout must be a number" "$([ $RC = 2 ] && echo 1 || echo 0)"
+U='https://github.com/macsignee/R18Wf1.git'
+bad --remote-add;                         ok "BAD_ARGS: --remote-add needs a URL" "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add 'https://user:tok@github.com/a/b.git'; ok "BAD_ARGS: --remote-add refuses a URL with credentials" "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add 'git@github.com:a/b.git'; ok "BAD_ARGS: --remote-add refuses an SSH URL" "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add 'https://gitlab.com/a/b.git'; ok "BAD_ARGS: --remote-add refuses another host" "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add 'https://github.com/a/b.git?x=1'; ok "BAD_ARGS: --remote-add refuses a query" "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add 'https://github.com/a/../b'; ok "BAD_ARGS: --remote-add refuses .." "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add 'a b';                   ok "BAD_ARGS: --remote-add refuses a non-URL" "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add "$U" --push;             ok "BAD_ARGS: --remote-add cannot be combined with --push" "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add "$U" --fetch;            ok "BAD_ARGS: --remote-add cannot be combined with --fetch" "$([ $RC = 2 ] && echo 1 || echo 0)"
+bad --remote-add "$U" --status;           ok "BAD_ARGS: --remote-add cannot be combined with --status" "$([ $RC = 2 ] && echo 1 || echo 0)"
 ok "a refused call leaves no flag behind" "$([ ! -e "$D/trigger_git.flag" ] && echo 1 || echo 0)"
 
 # ---------------------------------------------------------------- 疑似ウォッチャー
@@ -92,6 +103,10 @@ ok "--fetch + --push: fetch first, then push, then status" "$([ "$(cat "$D/flag.
 ok "the flag never contains force / delete / refspec / URL" "$(! grep -qiE 'force|delete|tags|:|://' "$D/flag.copy" 2>/dev/null && echo 1 || echo 0)"
 run_case h_ok --push
 ok "the flag has the run id comment on the first line" "$(head -1 "$D/flag.full" | grep -qE '^# run=[0-9]+-[0-9]+-[0-9]+$' && echo 1 || echo 0)"
+run_case h_ok --remote-add "$U"
+ok "--remote-add URL: flag = remote-add URL, then status" "$([ "$(cat "$D/flag.copy")" = "$(printf 'remote-add https://github.com/macsignee/R18Wf1.git\nstatus')" ] && echo 1 || echo 0)"
+run_case h_ok --remote-add https://github.com/macsignee/R18Wf1
+ok "--remote-add URL without .git: accepted" "$([ $RC = 0 ] && [ "$(cat "$D/flag.copy")" = "$(printf 'remote-add https://github.com/macsignee/R18Wf1\nstatus')" ] && echo 1 || echo 0)"
 
 run_case h_auth --push
 ok "AUTH_REQUIRED: rc=6, first line AUTH_REQUIRED, the guidance is shown" "$([ $RC = 6 ] && [ "$(head -1 <<<"$OUT")" = AUTH_REQUIRED ] && [ "$(has "$OUT" 'sign in once')" = 1 ] && echo 1 || echo 0)"
@@ -137,6 +152,10 @@ ok "host: git.exe is looked up on PATH, then in the usual install folders" "$([ 
 ok "host: the upstream is set with git branch --set-upstream-to (push has no -u: push -u failed silently on a real machine, GR4)" "$([ "$(has "$P" '--set-upstream-to=')" = 1 ] && ! grep -qE '\$pushArgs \+= "-u"|"push", "-u"' <<<"$P" && echo 1 || echo 0)"
 ok "host: when .git/config is locked (the sandbox mounts /dev/null on config.lock while git_once.sh runs), the upstream is set after the result is returned (UPSTREAM_PENDING / Complete-GitUpstream)" "$([ "$(has "$P" 'UPSTREAM_PENDING')" = 1 ] && [ "$(has "$P" 'function Complete-GitUpstream')" = 1 ] && [ "$(has "$P" 'GitDeferredUpstream')" = 1 ] && tr -d '\r' < "$MAIN" >/dev/null && awk '/Write-GitMarker "OK"/{f=1} f&&/Complete-GitUpstream/{print "y"; exit}' <<<"$P" | grep -q y && echo 1 || echo 0)"
 ok "host: without an upstream, the same-name remote branch (origin/<branch>) is used for AHEAD / BEHIND, and a push to it is allowed without --set-upstream" "$([ "$(has "$P" 'function Get-GitSameNameRef')" = 1 ] && [ "$(has "$P" 'is not set; the branch')" = 1 -o "$(has "$P" 'not set; the branch')" = 1 ] && [ "$(has "$P" 'does not exist on')" = 1 ] && echo 1 || echo 0)"
+ok "host: remote-add is an operation: GitHub HTTPS URL only, origin only, an existing origin with another URL is refused, not combined with fetch / push" "$([ "$(has "$P" "'remote-add'")" = 1 ] && [ "$(has "$P" 'function Invoke-GitRemoteAddOp')" = 1 ] && [ "$(has "$P" 'github\.com')" = 1 ] && [ "$(has "$P" 'origin already exists with a different URL')" = 1 ] && [ "$(has "$P" 'REMOTE_EXISTS')" = 1 ] && [ "$(has "$P" 'is not combined with fetch / push')" = 1 ] && [ "$(has "$P" '"remote", "add", "origin"')" = 1 ] && echo 1 || echo 0)"
+ok "host: remote-add never replaces a remote (no set-url / remove / rename passed to git)" "$(! grep -vE '^\s*#|REFUSED' <<<"$P" | grep -qE 'set-url|"remove"|"rm"|"rename"' && echo 1 || echo 0)"
+ok "host: when .git/config is locked, origin is added after the result is returned (REMOTE_PENDING / Complete-GitRemoteAdd, called after Complete-GitUpstream)" "$([ "$(has "$P" 'REMOTE_PENDING')" = 1 ] && [ "$(has "$P" 'function Complete-GitRemoteAdd')" = 1 ] && [ "$(has "$P" 'GitDeferredRemote')" = 1 ] && awk '/Complete-GitUpstream$/{f=1;next} f&&/Complete-GitRemoteAdd$/{print "y"; exit}' <<<"$P" | grep -q y && echo 1 || echo 0)"
+ok "host: HOST_VERSION is 2.129.0 or later (remote-add)" "$([ "$(printf '%s\n%s\n' 2.129.0 "$(tr -d '\r\n' < "$ROOT/host-tools/HOST_VERSION")" | sort -V | head -n 1)" = "2.129.0" ] && echo 1 || echo 0)"
 ok "host: HOST_VERSION is 2.102.0 or later" "$([ "$(printf '%s\n%s\n' 2.102.0 "$(tr -d '\r\n' < "$ROOT/host-tools/HOST_VERSION")" | sort -V | head -n 1)" = "2.102.0" ] && echo 1 || echo 0)"
 
 # ---------------------------------------------------------------- Skill・規約・文書
@@ -145,6 +164,7 @@ S="$(cat "$SKILL" 2>/dev/null)"
 ok "SKILL.md: push only when the user asks; never force; main only on the user's explicit word" "$([ "$(has "$S" '頼んだときだけ')" = 1 ] && [ "$(has "$S" '強制')" = 1 ] && [ "$(has "$S" '--allow-main')" = 1 ] && echo 1 || echo 0)"
 ok "SKILL.md: AUTH_REQUIRED means the user signs in from Visual Studio once; Claude does not look for or create credentials" "$([ "$(has "$S" 'AUTH_REQUIRED')" = 1 ] && [ "$(has "$S" '認証情報')" = 1 ] && echo 1 || echo 0)"
 ok "SKILL.md: pull / merge are not offered (the user decides), and the reason push is safe next to the WSL git is written" "$([ "$(has "$S" 'pull')" = 1 ] && [ "$(has "$S" 'インデックス')" = 1 ] && echo 1 || echo 0)"
+ok "SKILL.md: --remote-add (GitHub HTTPS only, origin only, no replace, alone, REMOTE_PENDING is checked with --status)" "$([ "$(has "$S" '--remote-add')" = 1 ] && [ "$(has "$S" 'GitHub の HTTPS の URL だけ')" = 1 ] && [ "$(has "$S" '付け替えない')" = 1 ] && [ "$(has "$S" 'REMOTE_PENDING')" = 1 ] && [ "$(has "$S" '併用しない')" = 1 ] && echo 1 || echo 0)"
 ok "SKILL.md stays small (under 12000 bytes)" "$([ "$(wc -c < "$SKILL" 2>/dev/null || echo 99999)" -lt 12000 ] && echo 1 || echo 0)"
 R="$(cat "$RULE")"
 ok "rules/git-wsl.md: push / fetch go through the git-remote Skill (no longer 'the user (VS) only'), pull / merge stay with the user" "$([ "$(has "$R" 'git-remote')" = 1 ] && [ "$(has "$R" 'git_once.sh')" = 1 ] && ! grep -qF 'プッシュ・取得・PR・マージは、ユーザー (VS)' "$RULE" && echo 1 || echo 0)"

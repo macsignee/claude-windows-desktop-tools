@@ -30,15 +30,16 @@ Claude (WSL) は、リモートの認証 (Windows の Git Credential Manager。V
    - **`UPSTREAM_PENDING:` と出たら:** push は成功している。上流 (`.git/config` への書き込み) は、**このコマンドの実行中は書けない** (Claude Code のサンドボックスが、`.git/config` への書き込みを禁じていて、実行中は `config.lock` が見える)。ウォッチャーが、**結果を返したあと**に、自分で設定する (数秒)。**数秒待って、`--status` で、`UPSTREAM:` を確かめる。** `.git/config.lock` を、消さない (本物のファイルではない)。
    - **リモートが複数ある・`origin` 以外のとき:** `--remote <名前>` (設定済みのリモート名だけ。URL は、受け付けない)。
    - **`main` / `master` へ push するとき:** ユーザーが、「main に push してよい」と、はっきり言ったときだけ `--allow-main` を付ける。言われていなければ、付けない (作業ブランチを切る案内をする)。
-3. **fetch する (取り込みの要否の確認):** `--fetch` (すべてのリモート) または `--fetch <リモート名>`。作業フォルダは、変わらない。続けて、返ってきた `BEHIND:` を見る。
-4. 結果 (`OK` / 失敗の種類) を、ユーザーに、報告する (push したブランチ・リモート・コミット数)。
+3. **`origin` をつなぐ (`git-publish` の手順 6、または「リモートをつないで」と頼まれたとき):** `bash <Skill群>/git-remote/scripts/git_once.sh <ソリューションのフォルダ> --remote-add https://github.com/<オーナー>/<名前>.git`。**GitHub の HTTPS の URL だけ** (認証情報・SSH・ほかのホストは、`BAD_ARGS`)。`origin` がすでに同じ URL なら、何もしない (`REMOTE_EXISTS:`)。**別の URL の `origin` がすでにあれば、断る** (付け替えない。ユーザーが VS で)。`.git/config` は、実行中は書けないので、`REMOTE_PENDING:` と出ることが多い。ウォッチャーが、**結果を返したあと**に追加する (数秒。`--status` の `REMOTE:` で確かめる)。単独で使う (`--fetch` / `--push` / `--status` と併用しない。push は、あとの実行で)。
+4. **fetch する (取り込みの要否の確認):** `--fetch` (すべてのリモート) または `--fetch <リモート名>`。作業フォルダは、変わらない。続けて、返ってきた `BEHIND:` を見る。
+5. 結果 (`OK` / 失敗の種類) を、ユーザーに、報告する (push したブランチ・リモート・コミット数)。
 
 `--fetch` と `--push` は、併用できる (fetch → push の順)。どの実行も、最後に、状態 (`--status` と同じ内容) を返す。
 
 ## 結果の読み方 (標準出力の 1 行目と終了コード)
 | 1 行目 | rc | 意味と対応 |
 |---|---|---|
-| `OK` | 0 | 成功。`PUSHED:` / `FETCHED:` / `NOTHING_TO_PUSH:` と、状態が続く。`UPSTREAM_PENDING:` があれば、上は、そのあとの確認 |
+| `OK` | 0 | 成功。`PUSHED:` / `FETCHED:` / `NOTHING_TO_PUSH:` / `REMOTE_ADDED:` / `REMOTE_EXISTS:` と、状態が続く。`UPSTREAM_PENDING:` / `REMOTE_PENDING:` があれば、上は、そのあとの確認 |
 | `FAILED` | 1 | 失敗。理由が続く (HEAD が切り離されている・上流がない・リモートがない、など)。理由に従って直すか、ユーザーに聞く |
 | `BAD_ARGS` | 2 | 引数の形が不正 (強制 push などの引数は、ここで断られる) |
 | `WATCHER_NOT_RUNNING` | 3 | ウォッチャーが動いていない、または古い (HOST_VERSION 2.102.0 以降が必要)。ユーザーに、`install.sh` での再配布と、ウォッチャーの再起動を頼む |
@@ -50,6 +51,7 @@ Claude (WSL) は、リモートの認証 (Windows の Git Credential Manager。V
 ## 持たない操作 (頼まれても、この Skill では、しない)
 - **強制 push** (`--force`・`--force-with-lease`)、ブランチ・タグの**削除**、`--tags`、`--mirror`: 引数として、断られる。必要な場面は、ユーザーが、VS で、判断して行う。
 - **pull・merge・rebase:** 作業フォルダを書き換え、改行コード (`.gitattributes`) や `index.lock` の問題が絡むため、持たない。ユーザーが、VS で行う (`BEHIND:` が 0 より大きいときは、そう案内する)。 **見送り (ユーザーの決定、2026-11-24)。運用は、`rules/git-wsl.md` の「取り込み (pull・merge・rebase) は、ユーザーが VS で行う。運用」** (`BEHIND:` を伝える、「pull した」と言われたら読み直す、など)。
+- **origin の付け替え・origin 以外のリモートの追加・GitHub 以外の URL・SSH の URL:** `--remote-add` は、`origin` が**ないとき**に、GitHub の HTTPS の URL を 1 つ付けるだけ。ほかは、ユーザーが VS で行う。
 - **PR の作成・マージ:** この Skill の対象外 (リモートの種類ごとに違う)。
 
 ## なぜ、WSL の git と併用しても、安全か

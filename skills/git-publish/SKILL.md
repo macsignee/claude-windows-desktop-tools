@@ -66,8 +66,8 @@ GitHub 固有の手順 (`gh` の確認・オーナー・`gh repo create`) は、
 
 ### 6. リモートをつなぐ
 - **(a) `references/github.md`** の手順で、`gh repo create` を実行する (非公開・`--source=.`・`--remote=origin`)。**`--push` は付けない** (コミットが済んでから、手順 7 で push する)。**同名があれば、別の名前を聞く (上書き・削除しない)。**
-- **(b)** `git -C <フォルダ> remote add origin <URL>`。
-- つないだあと、**`gh repo create` や `git remote add` が、エラーを返しても、必ず**、`git -C <フォルダ> remote -v` を読む (`gh repo create` は、`origin` を書いたあとで、別の書き込みに失敗することがある)。**目的の URL の `origin` が付いていれば、成功として、手順 7 に進む** (ユーザーに `remote add` を頼まない)。付いていなければ、手順 2 と同じに、止まって、コマンドを示す。
+- **(b)** `origin` を付ける。`.git/config` は、サンドボックスで書けないので、**`git-remote` に頼む:** `bash <Skill群>/git-remote/scripts/git_once.sh <フォルダ> --remote-add <URL>` (GitHub の HTTPS の URL だけ。`REMOTE_PENDING` と出たら、数秒後に `git -C <フォルダ> remote -v` で確かめる)。(a) で `origin` が付かなかったときも、同じ (URL は `https://github.com/<オーナー>/<名前>.git`)。WATCHER_NOT_RUNNING なら、ウォッチャーの起動を頼む。**それでも付かないとき**だけ、手動のコマンド `git -C <フォルダ> remote add origin <URL>` を示す。
+- つないだあと、**`gh repo create` や `git remote add` が、エラーを返しても、必ず**、`git -C <フォルダ> remote -v` を読む (`gh repo create` は、`origin` を書いたあとで、別の書き込みに失敗することがある)。**目的の URL の `origin` が付いていれば、成功として、手順 7 に進む** (ユーザーに `remote add` を頼まない)。付いていなければ、止まって、報告する (上の手動のコマンドを示す)。
 
 ### 7. push (`git-remote` 経由)
 Windows の `git.exe` (認証は VS の Git と同じ) で、push する。**自分で `git push` しない。**

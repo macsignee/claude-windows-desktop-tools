@@ -31,7 +31,7 @@ gh repo create <オーナー>/<名前> --private --source=. --remote=origin
 - **`--push` は付けない。** コミットの後ろに置く (最初のコミットが済んでから、`git-remote` で push する)。
 - 作業フォルダ (`cd <フォルダ>`) で実行する (`--source=.`)。説明を付けるなら `--description "<文>"`。
 - 成功すると、`https://github.com/<オーナー>/<名前>` が出る。続けて、`git -C <フォルダ> remote -v` で、`origin` が付いたことを確かめる。
-- **`.git/config` に書けないとき** (サンドボックスが拒む): `gh repo create` は、GitHub 側にリポジトリを作るが、`origin` を付けられないことがある。その場合は、**作られたことと URL を伝え**、ユーザーに、次を、WSL のターミナルで実行してもらう (コマンドは、そのまま示す)。「実行した」と言われたら、手順 7 に進む。
+- **`.git/config` に書けないとき** (サンドボックスが拒む): `gh repo create` は、GitHub 側にリポジトリを作るが、`origin` を付けられないことがある。その場合は、**`git-remote` の `--remote-add` で `origin` を付ける** (`bash <Skill群>/git-remote/scripts/git_once.sh <フォルダ> --remote-add https://github.com/<オーナー>/<名前>.git`。Windows の git が書く。ユーザーに頼まない)。付いたら、手順 7 に進む。付かないときだけ、**作られたことと URL を伝え**、ユーザーに、次を、WSL のターミナルで実行してもらう (コマンドは、そのまま示す)。「実行した」と言われたら、手順 7 に進む。
   ```bash
   git -C <フォルダ> remote add origin https://github.com/<オーナー>/<名前>.git
   ```

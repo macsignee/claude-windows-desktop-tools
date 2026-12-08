@@ -53,6 +53,10 @@ ok "SKILL.md: .git/config の失敗 (could not write config file・Device or res
 ok "SKILL.md: gh repo create や git remote add が、エラーを返しても、必ず remote -v を読み、目的の origin があれば手順 7 へ (remote add を頼まない)" "$(sed -n "${g},${h}p" "$S" | grep -q 'エラーを返しても、必ず' && sed -n "${g},${h}p" "$S" | grep -q 'remote -v' && sed -n "${g},${h}p" "$S" | grep -q '手順 7 に進む' && echo 1 || echo 0)"
 ok "SKILL.md: 計画に、足すもの (.gitattributes・.gitignore) も含めて、コミットに入るファイルを名前で挙げる。最後の行に main への push の了承を毎回書く" "$(sed -n "${b},${c}p" "$S" | grep -q '足すもの (`.gitattributes`・`.gitignore`) も含めて' && sed -n "${b},${c}p" "$S" | grep -q 'この計画の承認を、`main` への push の了承とします。' && echo 1 || echo 0)"
 
+# origin は git-remote の --remote-add で付ける (v2.129.0)
+ok "SKILL.md: 手順 6 は、origin を git-remote の --remote-add で付ける (手動のコマンドは、付かないときだけ)" "$(grep -q 'git_once.sh <フォルダ> --remote-add <URL>' "$S" && grep -q 'それでも付かないとき' "$S" && echo 1 || echo 0)"
+ok "references/github.md: gh repo create で origin が付かないときも、--remote-add (ユーザーに頼まない)" "$(grep -q -- '--remote-add' "$ROOT/skills/git-publish/references/github.md" && echo 1 || echo 0)"
+
 # 導線 (README・USAGE・CHANGELOG・VERSION・Skill の数)
 n="$(ls "$ROOT/skills" | wc -l)"
 ok "README.md: git-publish に触れ、Skill の数 ($n) が、skills/ と一致する" "$(grep -q 'git-publish' "$ROOT/README.md" && grep -q "Skill は $n 個ある" "$ROOT/README.md" && grep -q "Skill ($n 個" "$ROOT/README.md" && echo 1 || echo 0)"

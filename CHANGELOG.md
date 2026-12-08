@@ -2,6 +2,18 @@
 
 形式: [バージョン] 日付 / 変更の要点。契約 (ファイル名・結果の値・終了コード) を変えたときは、そのことを明記する。
 
+## [2.129.0] 2026-12-08 (`git-remote`・`git-publish`・ウォッチャー: `origin` の追加 (`--remote-add`) を、Windows の git に頼めるようにした。ユーザーに `git remote add` を頼まなくてよい)
+
+- **きっかけ:** `git-publish` で GitHub に公開するとき、`.git/config` に書けない (サンドボックスが拒む) ので、`git remote add origin <URL>` の実行をユーザーに頼んでいた。Windows 側の git.exe なら書ける。
+- **変えたこと:**
+  1. **`git_once.sh --remote-add <URL>` (新)** と、ウォッチャーの `remote-add <URL>` (`host-tools/lib/git-remote.ps1`): `origin` が**ないときだけ**追加する。**GitHub の HTTPS の URL だけ** (認証情報・クエリ・`..`・SSH・ほかのホストは、`BAD_ARGS`)。名前は `origin` だけ。`origin` がすでに同じ URL なら何もしない (`REMOTE_EXISTS:`)。**別の URL なら断る** (付け替えない)。`--fetch` / `--push` / `--status` と併用しない。
+  2. **`.git/config` は、実行中は書けない** (`UPSTREAM_PENDING` と同じ)。そのため、**結果を返したあと**に、ウォッチャーが追加する (`REMOTE_PENDING:`。最大 30 秒、1 秒おきに再試行)。`--status` の `REMOTE:` で確かめる。
+  3. **`git-publish` の手順 6 と `references/github.md`:** `origin` を `--remote-add` で付ける。手動のコマンドをユーザーに示すのは、それでも付かないときだけ。
+  4. **`git-remote` の `SKILL.md`・`host-tools/README.md`:** 手順・結果・「持たない操作」(付け替え・別のリモート・SSH) を書いた。
+- **テスト:** `tests/git_once_test.sh` (85 件)・`tests/git_publish_skill_test.sh` (37 件)。引数の検査・フラグの中身・ウォッチャーの静的な検査・文書。**PowerShell の実機は、未確認** (Windows で `--remote-add` を 1 回通す: 新しい空のフォルダで `git init` のあと)。
+- **配布:** `install.sh --host-only` と `--skills-only`、**ウォッチャーの再起動が要る** (`HOST_VERSION` 2.129.0)。
+- **変えないこと:** 強制 push・削除・pull・merge・rebase を持たないこと。push の挙動。
+
 ## [2.128.1] 2026-12-08 (`new-solution`: 完了報告の様式を 2 点直した。層の種類の書き方・「次の行動」の TDD の案内)
 
 - **きっかけ:** R18 の実機確認 (WPF 2 回・WinForms 1 回。質問は出ず、合格) で、報告に 2 点の気づきがあった。

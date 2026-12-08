@@ -11,8 +11,12 @@
 #       --remote <名前>       push 先のリモート名 (省略: 上流のリモート、なければ origin)。設定済みのリモート名だけ (URL は不可)
 #       --set-upstream        上流を設定する (初めての push)
 #       --allow-main          現在のブランチが main / master でも push する (ユーザーが、そう言ったときだけ)
+#     --remote-add <URL>      リモート origin を、まだなければ追加する (ユーザーが「リモートをつないで」と頼んだ、または git-publish の手順 6b のときだけ)。
+#                             URL は、GitHub の HTTPS (https://github.com/<オーナー>/<名前>[.git]) だけ。認証情報・SSH・ほかのホストは、断る。
+#                             origin が、すでに同じ URL なら、何もしない。別の URL なら、断る (付け替えない)。単独で使う (--fetch / --push / --status と併用できない)。
+#                             .git/config への書き込みは、実行中は、サンドボックスに拒まれる: REMOTE_PENDING と出たら、結果を返したあとに、ウォッチャーが追加する (--status で確かめる)。
 #   --fetch と --push は併用できる (fetch → push の順)。最後に、必ず状態 (status) を返す。
-#   持たない操作: 強制 push (--force / --force-with-lease)・ブランチやタグの削除・--tags・--mirror・pull・merge・rebase。引数として、断る。
+#   持たない操作: 強制 push (--force / --force-with-lease)・ブランチやタグの削除・--tags・--mirror・pull・merge・rebase・origin の付け替え。引数として、断る。
 #   --timeout: 完了マーカーを待つ秒数 (既定 180)
 #
 # 標準出力の1行目と終了コード:
@@ -70,7 +74,7 @@ trap '[ -f "$hnote" ] && bash "$hnote" "$DIR"' EXIT
 
 shift
 TIMEOUT=180
-STATUS=0; FETCH=0; FETCH_REMOTE=""; PUSH=0; PUSH_REMOTE=""; SETUP=0; ALLOWMAIN=0
+STATUS=0; FETCH=0; FETCH_REMOTE=""; PUSH=0; PUSH_REMOTE=""; SETUP=0; ALLOWMAIN=0; RADD=0; RADD_URL=""
 name_ok() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; }
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -89,6 +93,11 @@ while [ $# -gt 0 ]; do
             PUSH_REMOTE="$2"; shift 2 ;;
         --set-upstream) SETUP=1; shift ;;
         --allow-main) ALLOWMAIN=1; shift ;;
+        --remote-add)
+            [ $# -ge 2 ] || bad "--remote-add needs a URL"
+            [[ "$2" =~ ^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$ ]] && [[ "$2" != *..* ]] && [[ "$2" != */.[A-Za-z0-9]* ]] && [[ "$2" != *.lock ]] \
+                || bad "--remote-add takes a GitHub HTTPS URL only (https://github.com/<owner>/<name>[.git]; no credentials, no SSH, no other host): $2"
+            RADD=1; RADD_URL="$2"; shift 2 ;;
         *) bad "unknown option: $1" ;;
     esac
 done
@@ -97,7 +106,10 @@ done
 [ -n "$PUSH_REMOTE" ] && [ "$PUSH" -eq 0 ] && bad "--remote is only for --push"
 [ "$STATUS" -eq 1 ] && [ $((FETCH + PUSH)) -gt 0 ] && bad "--status cannot be combined with --fetch / --push (the status is always returned at the end)"
 
+[ "$RADD" -eq 1 ] && [ $((FETCH + PUSH + STATUS)) -gt 0 ] && bad "--remote-add cannot be combined with --fetch / --push / --status (run it alone; push in a later run)"
+
 OPS=()
+if [ "$RADD" -eq 1 ]; then OPS+=("remote-add $RADD_URL"); fi
 if [ "$FETCH" -eq 1 ]; then OPS+=("fetch${FETCH_REMOTE:+ $FETCH_REMOTE}"); fi
 if [ "$PUSH" -eq 1 ]; then
     l="push"
