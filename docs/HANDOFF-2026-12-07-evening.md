@@ -58,7 +58,11 @@
    - **設計を変更した (v2.128.0、PR #408)** `docs/USAGE.md` の `gh pr create` (PowerShell): 実機で確かめたところ、(1) このマシンの Windows に `gh` が入っていなかった。(2) Windows PowerShell 5.1 は、BOM なしの UTF-8 の `PR.md` を `Get-Content` で読むと、日本語が化ける (`-Encoding UTF8` を付ければ読める。PowerShell 7.6 は、そのまま読める)。(3) WSL の `gh` は、`allowed_domains` に `github.com` と `api.github.com` を付ければ、日本語のタイトルと本文が化けずに PR になった (使い捨ての PR #407 で確認。閉じた)。そこで、「PR を作って」と頼まれたら、Claude が WSL の `gh` で作る形に変えた (ひな形・`rules/git-wsl.md`・`docs/USAGE.md`。マージはしない)。配布済み。
    - **確認済み (D を除く)** JSON の保存 → 開き直し (`MiniCad`)。A (描画順が、開き直しで変わらない): 合格。C (壊れたファイルを開くと、エラーが出て、図形が変わらない): 合格。B (開いただけでは modified にならない): **`MiniCad` のバグを見つけた。** 起動直後に何も開かず閉じても、「無題 への変更を保存しますか?」が出た (新規ドキュメントが、作られた直後から modified)。原因は、`SampleDoc::OnNewDocument` の最後の `m_model.Clear()` が、通知で `SetModifiedFlag(TRUE)` に戻すこと。演者が、`DeleteContents()` のオーバーライドを足して、そこでモデルを消す形に直し (`OnNewDocument` は `CDocument::OnNewDocument()` を返すだけ。`CDocument::OnNewDocument` が、`DeleteContents()` のあとに `SetModifiedFlag(FALSE)` する)、ビルドとテストが通り、ユーザーが実機で確認した (項目ごとの結果は、控えていない)。**D (非 UTF-8 のファイルが、エラーになること): 未実施。**
 4. **後回しの #3** (基準がないときの `TEST_GUARD: NO_BASELINE`): 雑音にならない条件を、先に設計する。
-5. **前夜から保留のまま:** R18 の実機確認、`git-publish` の改善点 4、ローカルのマージ済みブランチの整理 (`HANDOFF-2026-12-05.md` の 3-4・3-6)。この日のブランチも、増えた (`docs/handoff-2026-12-07*`・`fix/*`・`feat/*` など)。
+5. **前夜から保留だったもの (2026-12-08 に、すべて片づいた):**
+   - **R18 の実機確認: 合格。** `/new-solution` を WPF 2 回 (`R18Wpf1`・`R18Wpf2`)、WinForms 1 回 (`R18Wf1`)、計 3 回行い、`MSBUILD_COMMON_DIR` とウォッチャーの質問は、**3 回とも出なかった** (`MSBUILD_COMMON_DIR` は、完了報告の「注意」欄の 1 行だけ)。ベースラインは、WPF が 4 passed、WinForms が 13 passed。再発なし (v2.125.19 の直しは効いている)。ウォッチャー停止時の `WATCHER_NOT_RUNNING` の報告は、試していない (3 回とも動いていた)。
+   - **`git-publish` の改善点 4: 対応済み** (PR #410)。ローカルのマージ済みブランチ 24 本: 削除済み。確認用フォルダと GitHub の `claude-gp-check-1〜4`: 削除済み。
+   - **JSON の文字コード (D): 実施しない。** JSON ライブラリの問題で、このシステムとは関係がない (第 3 節の「未実施」は、この意味)。
+   - **見つかった軽微な点 (直すかは未決):** (a) 完了報告の層の表記が、回によって `dll` と `data`/`logic` に揺れる。(b) 「git リポジトリではないので変更ファイルの確認はスキップ」の一文が、末尾に出る回がある。(c) `/new-solution` の「次の行動」に、「先にテストを書いて」(TDD、Red から) の案内がない。作成直後のベースラインが Green で、Red がないのは仕様 (Red は `cpp-test-first` / `csharp-test-first` の機能追加の手順)。
 6. **`ui-test-first` の `SKILL.md` は、21,867 バイト (上限 22,000)。** 余裕は 133 バイト。足すときは、同じ量を、別の場所から削るか、`references/` へ移す。`build-test-loop` は 19,566 バイト (上限 21,000)。
 
 ## 5. 状態
