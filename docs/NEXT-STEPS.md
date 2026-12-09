@@ -4,7 +4,7 @@
 
 **直近の状態 (v2.124〜v2.130):** R13 `APP001` (v2.124.0)・R16 `UIG-KEY003` (v2.125.0)・`new-solution` の R18 対応と報告の様式 (v2.125.x・v2.128.1)・`git-publish` の修正 (v2.126.x)・ブランチ運用規則 (v2.127.0)・`vs-debug` (v2.127.1)・`test_guard` の承認ゲート (v2.127.2)・層と GUI の規則 (v2.127.3)・PR の作成を WSL の `gh` へ (v2.128.0)・`git-remote --remote-add` (v2.129.0)・状態の経路の洗い出し `state-paths.md` (v2.130.0)。**デモは、30 分版 (ConnSet。MFC のダイアログ・1 層) に作り直した** (`docs/demo/`)。
 
-**残り (選ぶのはユーザー。詳細は HANDOFF-2026-12-08 の第 4 節):** デモの事前実行 (手書きスケッチ `conn-dialog.jpg` と GitHub の `macsignee/ConnSetDemo` が前提)・成果ページ・当日用フォルダ・通しの稽古 (`state-paths.md` の実機確認を含む)・#3 (`TEST_GUARD: NO_BASELINE`)。保留 (蒸し返さない): `implementation-validator`・`test-author`・`add-feature` の移動。
+**残り (選ぶのはユーザー。詳細は HANDOFF-2026-12-08 の第 4 節):** デモの事前実行 (手書きスケッチ `conn-dialog.png` と GitHub の `macsignee/ConnSetDemo` が前提)・成果ページ・当日用フォルダ・通しの稽古 (`state-paths.md` の実機確認を含む)・#3 (`TEST_GUARD: NO_BASELINE`)。保留 (蒸し返さない): `implementation-validator`・`test-author`・`add-feature` の移動。
 
 各項目の状況は `docs/REMAINING-CHECKS.md` (2-2 は空。12-08 に、確認済みの行へ仕分けた)、手順と結果は `docs/TEST-PLAN.md`、変更の一覧は `CHANGELOG.md`。**以下の本文は、2026-11-19 時点の記述に、2026-11-23〜28 の更新を足したもの** (古い記述を含む。新しい事実は、上の節と CHANGELOG を正とする)。以前の版のこのメモは、git の履歴にある。
 
