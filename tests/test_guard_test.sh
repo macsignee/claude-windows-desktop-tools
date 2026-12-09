@@ -392,6 +392,24 @@ ok "note: フォルダがない → 何も出さない (rc 0)" "$([ -z "$out" ] 
 BT="$ROOT/skills/build-test-loop/scripts/build_test_once.sh"; UT="$ROOT/skills/build-test-loop/scripts/uitest_once.sh"
 ok "build_test_once.sh は、終了時に note を呼ぶ (UI テストの流れでは呼ばない)。uitest_once.sh は、末尾と早期終了で呼ぶ" "$(grep -q 'test_guard_note.sh' "$BT" && grep -q 'BUILD_TEST_FLAG:-' "$BT" && [ "$(grep -c 'test_guard_note.sh' "$UT")" -ge 2 ] && echo 1 || echo 0)"
 
+# ---------------------------------------------------------------- NO_BASELINE (v2.131.0): 基準がなく、テストが失敗したとき、1 回だけ知らせる
+fresh; rm -rf "$D/.claude-logs/test_guard_base" "$D/.claude-logs/test_guard_nobase_hint"
+printf 'PASSED\r\n' > "$D/test_result.txt"
+out=$(bash "$N" "$D"); rc=$?
+ok "NO_BASELINE: 基準なし + PASSED → 何も出さない (Green のあとに、snapshot を促さない)" "$([ -z "$out" ] && [ "$rc" = 0 ] && [ ! -e "$D/.claude-logs/test_guard_nobase_hint" ] && echo 1 || echo 0)"
+printf 'BUILD_FAILED\n' > "$D/test_result.txt"; out=$(bash "$N" "$D")
+ok "NO_BASELINE: 基準なし + BUILD_FAILED → 何も出さない" "$([ -z "$out" ] && echo 1 || echo 0)"
+rm -f "$D/test_result.txt"; out=$(bash "$N" "$D")
+ok "NO_BASELINE: 基準なし + test_result.txt なし → 何も出さない" "$([ -z "$out" ] && echo 1 || echo 0)"
+printf 'FAILED\r\n' > "$D/test_result.txt"; out=$(bash "$N" "$D"); rc=$?
+ok "NO_BASELINE: 基準なし + FAILED → TEST_GUARD: NO_BASELINE を 1 行 (rc 0)。Green のあとに取らない旨を含む" "$([ "$(has "$out" 'TEST_GUARD: NO_BASELINE')" = 1 ] && [ "$(printf '%s\n' "$out" | wc -l)" = 1 ] && [ "$(has "$out" 'Green のあとには、取らない')" = 1 ] && [ "$rc" = 0 ] && [ -e "$D/.claude-logs/test_guard_nobase_hint" ] && echo 1 || echo 0)"
+out=$(bash "$N" "$D")
+ok "NO_BASELINE: 2 回目の FAILED では、出さない (1 回だけ)" "$([ -z "$out" ] && echo 1 || echo 0)"
+python3 -I "$S" snapshot "$D" >/dev/null
+ok "NO_BASELINE: snapshot が、基準を作り、目印を消す" "$([ -f "$D/.claude-logs/test_guard_base/manifest.json" ] && [ ! -e "$D/.claude-logs/test_guard_nobase_hint" ] && echo 1 || echo 0)"
+out=$(bash "$N" "$D")
+ok "NO_BASELINE: 基準があるときは、FAILED でも NO_BASELINE を出さない (TEST_GUARD: OK)" "$([ "$(has "$out" 'NO_BASELINE')" = 0 ] && [ "$(has "$out" 'TEST_GUARD: OK')" = 1 ] && echo 1 || echo 0)"
+
 # ---------------------------------------------------------------- audit: テストの中身が空洞でないか (v2.57.0)
 D="$T/AuditOk"; make_base "$D"
 out="$(python3 "$S" audit "$D" 2>&1)"; rc=$?
