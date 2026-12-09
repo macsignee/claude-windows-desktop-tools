@@ -18,7 +18,7 @@
 
 **紙に手書きして、写真を撮る。** 手書きは、あなたが用意する (Claude には作れない)。
 
-**書く内容 (A5 か A4、1 枚。ファイル名 `conn-dialog.jpg`):**
+**書く内容 (A5 か A4、1 枚。ファイル名 `conn-dialog.png`):**
 - 上に、題名「接続設定」。
 - ダイアログの枠の中に、**上から下へ**、部品を描く。ラベルには、アクセスキーを付ける:
   1. 「ホスト名(H):」と、文字を入れる欄。
@@ -32,7 +32,7 @@
 
 **わざと、書かないこと:** 部品の識別名・Enter キーの動作・「接続」の有効条件の細部 (要件書 `requirement-B.txt` が決めてある)。
 
-**撮り方:** 紙を平らにして、真上から。明るく、影を避ける。縦横を正しく。PNG か JPEG。**置き場所:** `ClaudePlayground\DEMO-ASSETS\conn-dialog.jpg` (デモ用のフォルダの**外**。デモのたびにフォルダを消すため)。要件書 `requirement-B.txt` も、同じ場所にコピーする (`docs/demo/requirement-B.txt` から)。**個人情報・社外秘が、写り込まないこと** (画像は、`docs/design/images/` に保存される)。
+**撮り方:** 紙を平らにして、真上から。明るく、影を避ける。縦横を正しく。PNG か JPEG。**置き場所:** `ClaudePlayground\DEMO-ASSETS\conn-dialog.png` (デモ用のフォルダの**外**。デモのたびにフォルダを消すため)。要件書 `requirement-B.txt` も、同じ場所にコピーする (`docs/demo/requirement-B.txt` から)。**個人情報・社外秘が、写り込まないこと** (画像は、`docs/design/images/` に保存される)。
 
 **事前に確かめる:** 観察係の Claude に、この画像を読ませて、部品を正しく読み取れるか確かめる。確信が「低」の部品があれば、字を大きく・線を濃くして、撮り直す。
 
@@ -46,7 +46,7 @@
 ```
 **注:** MFC は、`--layers none` では `--tests gtest` が使えない (テスト対象の DLL が要る)。TDD を VC++ で回すために、**層は、ロジック層を 1 つ**にする。`--dry-run` の案が出たら、層 (`LogicLayer`)・名前空間 (`ConnSet`) を確かめて、「はい、この内容で進めてください」。報告に、ほかのスキル (`/brainstorm` など) の案内が出ても、使わない。
 
-**P3: `/ui-test-first` (1 通目だけ。手で打つ。`conn-dialog.jpg` を添付する。カレントは `ConnSet`):**
+**P3: `/ui-test-first` (1 通目だけ。手で打つ。`conn-dialog.png` を添付する。カレントは `ConnSet`):**
 ```
 /ui-test-first 接続設定ダイアログ (MFC のダイアログベース)。まず ../DEMO-ASSETS/requirement-B.txt を全文読み、添付の手書きスケッチと合わせて作って。
 ```
