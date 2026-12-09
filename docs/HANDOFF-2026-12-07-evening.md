@@ -1,5 +1,7 @@
 # 引き継ぎ: 2026-12-07 夕方 (デモ miniCad の稽古を一巡し、課題の仕分けと修正を終えた。残りは、見直しの決定と実機の確認)
 
+> **注 (2026-12-09):** この文書が挙げる `HANDOFF-2026-12-07.md`・`12-06*.md`・`12-05.md` は、削除済み。git の履歴にある (`git log --diff-filter=D -- docs/HANDOFF-*.md`)。
+
 **最新の引き継ぎは、この文書。** `docs/HANDOFF-2026-12-07.md` (昼。場面 2〜5 の実測と、見直しの論点。**その第 3 節 (課題 14 件を「未着手」とした記述) は、この文書の第 3 節で置き換わった**)、`docs/HANDOFF-2026-12-06-night.md`、`docs/HANDOFF-2026-12-06.md`、`docs/HANDOFF-2026-12-05.md` 以前は、そのまま有効 (その上に重ねて読む)。デモの台本は `docs/demo/DEMO-SCRIPT.md`、準備と依頼文の台本は `docs/demo/DEMO-PREP.md`、場面 2 の要件の全文は `docs/demo/requirement-A.txt`。
 
 リポジトリ: `macsignee/claude-windows-desktop-tools` (WSL: `~/src/claude-windows-desktop-tools`)。**main は v2.130.0** (最後のマージは PR #416。状態を持つ項目の、局面ごとの洗い出しを足した。第 4 節 8。`claude-spec-workflow` は v1.10.0・PR #20。その前は v2.129.0・PR #413 で、`origin` の追加を `git-remote` の `--remote-add` に任せた。第 4 節 6。その前は v2.128.0・PR #408 で、PR の作成を WSL の `gh` に寄せた。第 4 節 3)。**配布済み** (`~/.claude/skills/new-solution/VERSION` が 2.128.0、`~/.claude/skills/vs-debug/VERSION` 2.127.1 以上、`~/.claude/skills/build-test-loop/VERSION` 2.127.2 以上、`~/.claude/rules/mfc-cpp.md` に「層と GUI」の節)。
