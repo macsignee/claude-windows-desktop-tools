@@ -415,6 +415,10 @@ def cmd_snapshot(root, approved=False):
         manifest["files"][rel] = sha1(b)
     with open(os.path.join(base, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
+    try:   # 「基準がない」の知らせ (test_guard_note.sh) の目印を消す。基準を作り直したあと、基準が消えたら、また 1 回知らせる
+        os.remove(os.path.join(root, ".claude-logs", "test_guard_nobase_hint"))
+    except OSError:
+        pass
     print("test_guard: 基準を作った (テストファイル %d 件) -> %s%s" % (len(files), BASE_REL, taken))
     return 0
 
