@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build-test-loop の仕組みと実例</title>
+<style>
+:root{--bg:#fafaf8;--fg:#1f1f1c;--mut:#5f5e5a;--card:#fff;--line:#d9d7cf;--acc:#185fa5;--accbg:#e6f1fb;--ok:#3b6d11;--okbg:#eaf3de;--warn:#854f0b;--warnbg:#faeeda;--red:#a32d2d;--redbg:#fcebeb;
+--pu:#eeedfe;--pus:#534ab7;--put:#3c3489;--am:#faeeda;--ams:#854f0b;--amt:#633806;--te:#e1f5ee;--tes:#0f6e56;--tet:#085041;--gr:#f1efe8;--grs:#5f5e5a;--grt:#444441;--co:#faece7;--cos:#993c1d;--cot:#712b13}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b19;--fg:#ecebe6;--mut:#b4b2a9;--card:#252522;--line:#3d3c38;--acc:#85b7eb;--accbg:#0c447c;--ok:#97c459;--okbg:#27500a;--warn:#fac775;--warnbg:#633806;--red:#f09595;--redbg:#501313;
+--pu:#3c3489;--pus:#afa9ec;--put:#cecbf6;--am:#633806;--ams:#fac775;--amt:#faeeda;--te:#085041;--tes:#5dcaa5;--tet:#9fe1cb;--gr:#444441;--grs:#b4b2a9;--grt:#d3d1c7;--co:#712b13;--cos:#f0997b;--cot:#f5c4b3}}
+:root[data-theme="dark"]{--bg:#1b1b19;--fg:#ecebe6;--mut:#b4b2a9;--card:#252522;--line:#3d3c38;--acc:#85b7eb;--accbg:#0c447c;--ok:#97c459;--okbg:#27500a;--warn:#fac775;--warnbg:#633806;--red:#f09595;--redbg:#501313;
+--pu:#3c3489;--pus:#afa9ec;--put:#cecbf6;--am:#633806;--ams:#fac775;--amt:#faeeda;--te:#085041;--tes:#5dcaa5;--tet:#9fe1cb;--gr:#444441;--grs:#b4b2a9;--grt:#d3d1c7;--co:#712b13;--cos:#f0997b;--cot:#f5c4b3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 4px;font-weight:600}
+h2{font-size:20px;margin:40px 0 12px;font-weight:600;border-bottom:2px solid var(--line);padding-bottom:6px}
+h2 .n{display:inline-block;min-width:1.8em;color:var(--acc)}
+h3{font-size:17px;margin:24px 0 6px;font-weight:600}
+p{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 16px}
+.banner{background:var(--accbg);color:var(--acc);border:1px solid var(--acc);border-radius:8px;padding:10px 14px;font-weight:600;margin:16px 0}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--accbg);color:var(--acc)}
+.tw{overflow-x:auto}
+.tag{display:inline-block;border-radius:4px;padding:0 8px;font-size:13px;font-weight:600}
+.red{background:var(--redbg);color:var(--red)}.green{background:var(--okbg);color:var(--ok)}.amb{background:var(--warnbg);color:var(--warn)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--accbg);padding:1px 5px;border-radius:3px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow-x:auto;font-size:13px;line-height:1.55}
+pre code{background:none;padding:0}
+ul,ol{margin:6px 0;padding-left:1.4em}
+.note{color:var(--mut);font-size:14px}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+svg text{font-family:inherit}
+.t{font-size:14px;fill:var(--fg)}.ts{font-size:12px;fill:var(--mut)}.th{font-size:14px;font-weight:600;fill:var(--fg)}
+.arr{stroke:var(--mut);stroke-width:1.5;fill:none}
+.bp rect{fill:var(--pu);stroke:var(--pus)}.bp .th{fill:var(--put)}.bp .ts{fill:var(--pus)}
+.ba rect{fill:var(--am);stroke:var(--ams)}.ba .th{fill:var(--amt)}.ba .ts{fill:var(--ams)}
+.bt rect{fill:var(--te);stroke:var(--tes)}.bt .th{fill:var(--tet)}.bt .ts{fill:var(--tes)}
+.bg rect{fill:var(--gr);stroke:var(--grs)}.bg .th{fill:var(--grt)}.bg .ts{fill:var(--grs)}
+.bc rect{fill:var(--co);stroke:var(--cos)}.bc .th{fill:var(--cot)}.bc .ts{fill:var(--cos)}
+.zone{fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:4 4}
+</style></head><body><main>
+<h1>build-test-loop: ビルドとテストを、通るまで回す</h1>
+<p class="sub">場面 4 (TDD の 1 周) の前に使う解説。実例は、2026-12-09 の事前実行 (ConnSet) の、本物の記録。時刻は JST。</p>
+<div class="banner">Claude は、ビルドもテストも、自分では動かしません。Windows のウォッチャーに頼み、結果のファイルを読んで、直して、通るまで回ります。</div>
+
+<h2><span class="n">1</span>仕組み (1 枚)</h2>
+<div class="fig">
+<svg width="100%" viewBox="0 0 680 430" role="img"><title>build-test-loop の流れ</title><desc>WSL の Claude がフラグを置き、Windows のウォッチャーがビルドとテストを実行して結果ファイルに書き、Claude が読んで直して、通るまで回る図</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect class="zone" x="30" y="20" width="270" height="260" rx="16"/>
+<text class="th" x="48" y="44">WSL: Claude</text>
+<rect class="zone" x="380" y="20" width="270" height="260" rx="16"/>
+<text class="th" x="398" y="44">Windows: ウォッチャー</text>
+<g class="bp"><rect x="60" y="64" width="210" height="48" rx="8" stroke-width="0.5"/>
+<text class="th" x="165" y="82" text-anchor="middle" dominant-baseline="central">依頼を出す</text>
+<text class="ts" x="165" y="100" text-anchor="middle" dominant-baseline="central">build_test_once.sh</text></g>
+<g class="ba"><rect x="60" y="130" width="210" height="48" rx="8" stroke-width="0.5"/>
+<text class="th" x="165" y="148" text-anchor="middle" dominant-baseline="central">結果を読む</text>
+<text class="ts" x="165" y="166" text-anchor="middle" dominant-baseline="central">エラーとテストの失敗</text></g>
+<g class="bt"><rect x="60" y="196" width="210" height="48" rx="8" stroke-width="0.5"/>
+<text class="th" x="165" y="214" text-anchor="middle" dominant-baseline="central">コードを直す</text>
+<text class="ts" x="165" y="232" text-anchor="middle" dominant-baseline="central">テストは書き換えない</text></g>
+<g class="bg"><rect x="410" y="64" width="210" height="48" rx="8" stroke-width="0.5"/>
+<text class="th" x="515" y="82" text-anchor="middle" dominant-baseline="central">フラグを見つける</text>
+<text class="ts" x="515" y="100" text-anchor="middle" dominant-baseline="central">trigger_test.flag</text></g>
+<g class="bg"><rect x="410" y="130" width="210" height="48" rx="8" stroke-width="0.5"/>
+<text class="th" x="515" y="148" text-anchor="middle" dominant-baseline="central">ビルド (MSBuild)</text>
+<text class="ts" x="515" y="166" text-anchor="middle" dominant-baseline="central">build_result.txt</text></g>
+<g class="bg"><rect x="410" y="196" width="210" height="48" rx="8" stroke-width="0.5"/>
+<text class="th" x="515" y="214" text-anchor="middle" dominant-baseline="central">テスト (GoogleTest)</text>
+<text class="ts" x="515" y="232" text-anchor="middle" dominant-baseline="central">test_result.txt</text></g>
+<line x1="270" y1="88" x2="408" y2="88" class="arr" marker-end="url(#arrow)"/>
+<line x1="515" y1="112" x2="515" y2="128" class="arr" marker-end="url(#arrow)"/>
+<line x1="515" y1="178" x2="515" y2="194" class="arr" marker-end="url(#arrow)"/>
+<path d="M410 220 L330 220 L330 154 L272 154" class="arr" marker-end="url(#arrow)"/>
+<line x1="165" y1="178" x2="165" y2="194" class="arr" marker-end="url(#arrow)"/>
+<path d="M60 220 L44 220 L44 88 L58 88" class="arr" marker-end="url(#arrow)" stroke-dasharray="3 3"/>
+<text class="ts" x="340" y="76" text-anchor="middle">フラグ</text>
+<text class="ts" x="340" y="238" text-anchor="middle">結果</text>
+<g class="bc"><rect x="30" y="300" width="620" height="100" rx="12" stroke-width="0.5"/>
+<text class="th" x="48" y="324">止めどき (回し続けない)</text>
+<text class="ts" x="48" y="348">最大 5 回。同じ失敗が 2 回続いたら、原因を調べる</text>
+<text class="ts" x="48" y="368">TIMEOUT・ウォッチャー停止は、再試行せずに、報告して止まる</text>
+<text class="ts" x="48" y="388">全テストが通ったら、変更とテストファイルの差分を 1 行で報告</text></g>
+</svg></div>
+<ul>
+<li><b>なぜ、直接ビルドしないのか:</b> WSL (Claude の側) からは、Windows の MSBuild も、Visual Studio も動かせない。だから、ファイル (フラグと結果) で受け渡す。</li>
+<li><b>破線の矢印が、ループ。</b> 直したら、また依頼する。全テストが通るまで回る。</li>
+<li><b>ビルドとテストの 1 回</b>は、約 15〜20 秒 (下の実例)。待つ間は、ウォッチャーの画面が動いている。</li>
+</ul>
+
+<h2><span class="n">2</span>1 周の中で、実際に動いていること</h2>
+<p>「依頼を出す」から「結果を読む」までの間に、次の 10 段階が動く。<b>左の列は、どちら側の仕事か。</b></p>
+<div class="tw"><table>
+<tr><th>#</th><th>どこで</th><th>何をするか</th></tr>
+<tr><td>1</td><td>Claude (WSL)</td><td>日本語を含む、BOM なしの C++ ソースを、BOM 付きにそろえる (<code>fix_cpp_encoding.py</code>)。MSVC が、日本語を読み違えてビルドが止まるのを避ける。次節の <code>ENCODING_FIX</code> の行は、これの記録</td></tr>
+<tr><td>2</td><td>Claude (WSL)</td><td>前回の結果ファイルを消す。<b>前回の「成功」を、今回の結果と取り違えない</b>ため</td></tr>
+<tr><td>3</td><td>Claude (WSL)</td><td>フラグ <code>trigger_test.flag</code> を作る。1 行目に、実行の ID (<code>run=…</code>) を書く。UI テストは <code>trigger_uitest.flag</code>。1 つのプロジェクトだけを回すときは、<code>project=…</code> を添える</td></tr>
+<tr><td>4</td><td>Claude (WSL)</td><td><code>test_result.txt</code> が現れるのを待つ。<b>待っている間は、ファイルを読まない・コマンドを足さない</b> (古い内容を見て、「成功」と、思い違えないため)。15 秒たってもフラグが回収されなければ、<code>WATCHER_NOT_RUNNING</code> で止まる</td></tr>
+<tr><td>5</td><td>ウォッチャー (Windows)</td><td>フラグを見つける (1 秒周期)。処理中の印 (<code>watcher_busy.txt</code>) を置く。<b>処理は 1 つずつ</b></td></tr>
+<tr><td>6</td><td>ウォッチャー (Windows)</td><td>MSBuild で、ソリューションをビルドする。ログは <code>build.log</code> (全体)・<code>errors.log</code>・<code>warnings.log</code>。終わると <code>build_result.txt</code> に <code>SUCCESS</code> / <code>FAILED</code></td></tr>
+<tr><td>7</td><td>ウォッチャー (Windows)</td><td>ビルドが成功したら、テストを実行する。<b>C++:</b> GoogleTest の exe (<code>x64\&lt;構成&gt;\</code> 下の <code>*Test.exe</code>) を、<code>--gtest_output=xml</code> 付きで。<b>.NET・UI テスト:</b> <code>dotnet test --no-build</code> (結果は <code>.trx</code>)。結果は、<code>.claude-logs\test-results\</code> に残る</td></tr>
+<tr><td>8</td><td>ウォッチャー (Windows)</td><td><b>最後に</b> <code>test_result.txt</code> を書く (完了の合図)。直前に、同じ実行 ID を <code>.claude-logs\run_id.txt</code> に書く。Claude は、<b>ID が一致する結果だけ</b>を受け取る</td></tr>
+<tr><td>9</td><td>Claude (WSL)</td><td>結果を要約する (<code>summarize_build_log.py</code> / <code>summarize_test_log.py</code>)。1 行目 (<code>PASSED</code> / <code>FAILED</code> / <code>BUILD_FAILED</code> …)・失敗の件数・<b>失敗の理由と場所 (<code>at: ファイル(行)</code>)</b> だけを出す。何千行のログは、読まない</td></tr>
+<tr><td>10</td><td>Claude (WSL)</td><td>終わりに、3 つの確認の行を足す: 版の不一致の警告 (<code>harness_note.sh</code>)・WPF のメニューの注意・<b>テストの改変の検査 (<code>TEST_GUARD:</code> の行)</b></td></tr>
+</table></div>
+
+<h3>2-1 Claude が読むのは、小さなファイルだけ</h3>
+<div class="tw"><table>
+<tr><th>ファイル</th><th>中身</th><th>誰が書くか</th></tr>
+<tr><td><code>build_result.txt</code></td><td><code>SUCCESS</code> / <code>FAILED</code></td><td>ウォッチャー</td></tr>
+<tr><td><code>test_result.txt</code></td><td><code>PASSED</code> / <code>FAILED</code> / <code>TIMEOUT</code> / <code>BUILD_FAILED</code> / <code>ENV_ERROR</code> (<b>これが完了の合図。最後に書く</b>)</td><td>ウォッチャー</td></tr>
+<tr><td><code>build_error.log</code> / <code>test_error.log</code></td><td>失敗したときだけ。エラー・失敗の詳細</td><td>ウォッチャー</td></tr>
+<tr><td><code>.claude-logs\test-results\</code></td><td>GoogleTest の XML・<code>.trx</code> (機械が読める結果)</td><td>ウォッチャー</td></tr>
+<tr><td><code>.claude-logs\run_id.txt</code></td><td>実行の ID・ウォッチャーの版・終了時刻・対象 (全体かプロジェクトか)</td><td>ウォッチャー</td></tr>
+<tr><td><code>.claude-logs\test_summary.json</code></td><td>失敗の要約 (件数・理由・場所)</td><td>Claude のスクリプト</td></tr>
+</table></div>
+
+<h3>2-2 ウォッチャー側の記録 (UI テスト 1 回。事前実行の本物)</h3>
+<pre><code>17:19:49.930 trigger detected; settings resolved (flag: run=1796804388-6-1247 filter=TestCategory=Preview desktop=separate); the build starts next
+17:19:54.220 build done; starting the UI test phase (desktop: separate)
+17:19:54.267 Invoke-Tests: environment ready (timeout 600 s)
+17:19:54.302 Invoke-Tests: found 1 UI test project(s)
+17:19:54.344 dotnet test start: ConnSet.UITests
+17:19:57.641 dotnet test end: ConnSet.UITests (exit 0, timeout False)</code></pre>
+<ul>
+<li>フラグの検出 → ビルド (約 4 秒) → UI テストの実行 (約 3 秒) → 終了。ウォッチャーの中は、約 8 秒。</li>
+<li>フラグの 1 行目の <code>run=…</code> が、そのまま記録に出ている (手順 3 と 8 の、実行 ID)。</li>
+<li>結果の最後に、<code>test.log</code> の「成功! 失敗: 0、合格: 1」が残る。</li>
+</ul>
+
+<h2><span class="n">3</span>実例: Red → Green (事前実行の本物の記録)</h2>
+<p>題材は、接続設定の画面モデル (<code>ConnSettingsScreenModel</code>)。実装より先に、12 件の単体テストを書いた (旧ひな形の 9 件と合わせて 21 件)。</p>
+
+<h3>2-1 Red: スタブで、アサーションが失敗する</h3>
+<p>期待と違う値を返すだけのスタブで、<code>build_test_once.sh</code> を実行した。結果ファイルの、実際の内容 (抜粋):</p>
+<pre><code>FAILED
+9 failed tests in 1 suites: ConnSettingsScreenModelTest 9  [ran 21: passed 12 / failed 9 / skipped 0]
+[2]  Expected equality of these values: | model.GetHostName() | Which is: L"" | L"example.com" || Value of: model.CanConnect() | Actual: false | Expected: true
+    tests: ConnSettingsScreenModelTest.SetHostName_ValidHostName_CanConnect
+    at: LogicLayerTest/TestConnSettingsScreenModel.cpp(39)  LogicLayerTest/TestConnSettingsScreenModel.cpp(40)
+[3]  Expected equality of these values: | model.GetPort() | Which is: 0 | 1 || Expected equality of these values: | model.GetPort() | Which is: 0 | 65535
+    tests: ConnSettingsScreenModelTest.SetPort_Boundaries_1And65535_AreApplied
+    at: LogicLayerTest/TestConnSettingsScreenModel.cpp(48)  LogicLayerTest/TestConnSettingsScreenModel.cpp(51)</code></pre>
+<ul>
+<li><span class="tag red">Red</span> <b>見るのは、失敗の「理由」。</b> 「期待 <code>example.com</code>、実際 空」のように、<b>アサーションの不一致</b>なら、正しい Red。コンパイルエラーや、全部 PASSED は、Red ではない (止まって、ユーザーに聞く)。</li>
+<li>失敗は 9 件。<b>スタブでも通る 3 件</b>は、期待が「false・空」のテストで、偶然合う。実装のあと、退行を捕まえる役になる。</li>
+<li>行番号 (<code>at:</code>) と、テスト名が付くので、直す場所が、すぐ分かる。</li>
+<li>この実行の先頭に、<code>ENCODING_FIX</code> の行が出た。日本語を含む BOM なしの C++ ソース 4 件を、BOM 付きに直した、という記録 (コンパイラが、日本語を読み違えないための、自動の前処理)。</li>
+</ul>
+
+<h3>2-2 基準を取る (Red の直後だけ)</h3>
+<pre><code>python3 -I …/build-test-loop/scripts/test_guard.py snapshot "$PWD"</code></pre>
+<p>テストの内容 (件数・アサーション) を、基準として保存する。<b>Green のあとには取らない</b>。テストを弱めて通した改変が、基準に取り込まれるため。以降、テストが消える・弱まると、<code>TEST_GUARD: ERROR</code> が出て、元に戻すか、ユーザーに確認する。</p>
+
+<h3>2-3 Green: 実装して、もう 1 周</h3>
+<pre><code>PASSED
+build: SUCCESS / tests: 21 passed (LogicLayerTest 21)</code></pre>
+<p><span class="tag green">Green</span> 21 件がすべて通った。<b>テストは、弱めていない</b> (<code>TEST_GUARD: OK</code>)。変えたのは、実装だけ。</p>
+
+<h3>2-4 実行の時刻 (単体テスト)</h3>
+<div class="tw"><table>
+<tr><th>時刻 (JST)</th><th>何が起きたか</th><th>結果</th></tr>
+<tr><td>17:05:48</td><td>依頼 (<code>build_test_once.sh</code>)。スタブの状態</td><td></td></tr>
+<tr><td>17:06:08</td><td>結果を受け取る (20 秒)</td><td><span class="tag red">Red</span> 21 件中 9 件失敗</td></tr>
+<tr><td>17:06:18</td><td>基準を取る (<code>test_guard.py snapshot</code>)</td><td>基準を保存</td></tr>
+<tr><td>17:06:40</td><td>実装を書いたあと、もう 1 回依頼</td><td></td></tr>
+<tr><td>17:06:54</td><td>結果を受け取る (14 秒)</td><td><span class="tag green">Green</span> 21 件すべて PASSED</td></tr>
+</table></div>
+<p class="note">Red の結果から、Green の結果まで、46 秒 (実装を書く時間を含む)。</p>
+
+<h2><span class="n">4</span>実例: UI テストでも、同じループ</h2>
+<p>ダイアログ (View) は、部品を置いただけの状態で、UI テスト (FlaUI) を実行した。<code>uitest_once.sh</code> を使う。流れは同じ。</p>
+<div class="tw"><table>
+<tr><th>時刻 (JST)</th><th>何が起きたか</th><th>結果</th></tr>
+<tr><td>17:09:16</td><td>UI テストを依頼</td><td></td></tr>
+<tr><td>17:09:34</td><td>結果を受け取る (18 秒)</td><td><span class="tag red">Red</span> ステップ「起動直後: ユーザー名・パスワードは無効、接続も無効」で失敗。「ユーザー名が、起動直後から有効になっている」</td></tr>
+<tr><td>17:10:49</td><td>ダイアログを、画面モデルにつなぐ。単体テストを再実行</td><td>21 件 PASSED (退行なし)</td></tr>
+<tr><td>17:11:05</td><td>UI テストを再実行</td><td></td></tr>
+<tr><td>17:11:25</td><td>結果を受け取る (20 秒)</td><td><span class="tag green">Green</span> 8 ステップすべて通る</td></tr>
+</table></div>
+<ul>
+<li>Red は、<b>未実装を、正しい理由で検出している</b> (テストが壊れているのではない)。</li>
+<li>直したあとは、<b>単体テストも、もう 1 回回す</b> (つないだ変更で、壊れていないか)。</li>
+</ul>
+
+<h2><span class="n">5</span>実例: ビルドエラーを、自分で直して通す</h2>
+<p>コンパイルエラー (<code>BUILD_FAILED</code>) のときも、同じループが回る。<b>ConnSet の事前実行では、ビルドエラーは起きなかった</b>ので、同じ MFC・C++ の、別の題材 (MiniCad。2026-12-07 の稽古) の、本物の記録を使う。<code>--project DataLayer</code> で、1 つのプロジェクトと、そのテストだけを回している。</p>
+
+<h3>5-1 1 回目: エラーの要約が返る</h3>
+<p>コンパイラの出力は、何百行にもなる。Claude に返るのは、次の要約だけ (種類・メッセージ・場所。同じ内容は <code>x2</code> と、まとめる)。</p>
+<pre><code>BUILD_FAILED
+2 errors (1 unique) in 1 files
+[1] C2440 'return': 'const CObject **' から 'Shape *const *' に変換できません。  x2
+    DataLayer/ShapeCollection.cpp(54,32)  DataLayer/ShapeCollection.cpp(59,35)</code></pre>
+<p>Claude は、<b>テストではなく、ソース</b> (<code>ShapeCollection.cpp</code>) を直した。書き込んだコメントの趣旨は、<code>GetData()</code> は <code>CObject**</code> を返すが、要素はすべて <code>Shape*</code> なので、<code>reinterpret_cast</code> で合わせる、というもの。</p>
+
+<h3>5-2 2 回目: 同じ種類のエラーが、残る</h3>
+<pre><code>BUILD_FAILED
+1 errors (1 unique) in 1 files
+[1] C2440 'reinterpret_cast': 'const CObject **' から 'Shape *const *' に変換できません。
+    DataLayer/ShapeCollection.cpp(56,16)</code></pre>
+<p>エラーは 2 件から 1 件に減ったが、<b>同じ種類 (C2440) が残った</b>。</p>
+<p><b>なぜ、1 回で直らなかったか:</b></p>
+<ul>
+<li><code>begin()</code> と <code>end()</code> は、<b><code>const</code> メンバー関数</b>。だから、<code>m_shapes</code> も <code>const</code> として扱われ、<code>GetData()</code> は <b><code>const CObject **</code></b> を返す。エラー文にも、<code>const</code> が書かれていた。</li>
+<li>1 回目の直しのコメントは、「<code>CObject**</code> を返す」と、<code>const</code> が抜けていた。<b>エラー文の <code>const</code> を、見落とした</b>。</li>
+<li>変換先の <code>Shape *const *</code> は、指す先が <code>const</code> ではない。<b><code>const</code> を外す変換は、<code>reinterpret_cast</code> では、できない</b> (型の大きさや配置が同じでも、通らない)。だから、同じ C2440 が、<code>'reinterpret_cast'</code> の名前で出た。</li>
+<li>2 件から 1 件に減ったのは、1 回目の直しで、<code>end()</code> を <code>begin()</code> 経由に替え、<code>GetData()</code> を呼ぶ箇所が、<code>begin()</code> だけになったため。</li>
+</ul>
+<p class="note">以上は、エラー文と、書き込まれたコードから読み取った説明。Claude 自身の説明は、記録に残っていない。</p>
+<ul>
+<li>Claude は、<b>小手先の直しを、やめた。</b> <code>begin()</code> / <code>end()</code> が、内部の配列のポインターを返す設計をやめて、<b>添字と <code>GetAt</code> を使う、簡単な反復子 (<code>Iterator</code>)</b> に替えた。コメントには、「<code>CTypedPtrArray</code> の内部表現には触れない」。</li>
+<li>止めどきの規則 (「同じ失敗が、直したあとも出たら、原因を調べる」) の、実際の動き。同じ直し方を、3 回繰り返さない。</li>
+</ul>
+
+<h3>5-3 3 回目: 通る</h3>
+<pre><code>PASSED
+build: SUCCESS / tests: 12 passed (DataLayerTest 12)</code></pre>
+
+<h3>5-4 実行の時刻 (JST)</h3>
+<div class="tw"><table>
+<tr><th>時刻</th><th>何が起きたか</th><th>結果</th></tr>
+<tr><td>11:28:35</td><td>依頼 (<code>--project DataLayer</code>)</td><td></td></tr>
+<tr><td>11:28:51</td><td>結果を受け取る (16 秒)。<code>ShapeCollection.cpp</code> を直す</td><td><span class="tag red">BUILD_FAILED</span> エラー 2 件</td></tr>
+<tr><td>11:29:11</td><td>再依頼</td><td></td></tr>
+<tr><td>11:29:27</td><td>結果を受け取る (16 秒)。<code>ShapeCollection.h</code> / <code>.cpp</code> を、反復子に替える</td><td><span class="tag red">BUILD_FAILED</span> エラー 1 件 (同じ種類)</td></tr>
+<tr><td>11:30:29</td><td>再依頼</td><td></td></tr>
+<tr><td>11:31:03</td><td>結果を受け取る (34 秒。ビルドに加えて、テストも実行)</td><td><span class="tag green">PASSED</span> 12 件</td></tr>
+</table></div>
+<p class="note">最初の依頼から、通るまで、2 分 28 秒。上限の 5 回に対して、3 回。ユーザーは、何もしていない。</p>
+
+<h2><span class="n">6</span>止めどき (回し続けない)</h2>
+<div class="tw"><table>
+<tr><th>状況</th><th>Claude の動き</th></tr>
+<tr><td>ビルドエラー・テスト失敗</td><td>直して、もう 1 回。<b>最大 5 回</b>(失敗の種類を通算)。5 回目も失敗なら、残りの失敗と試した修正を報告して、止まる</td></tr>
+<tr><td>同じテストが、同じ内容で、直したあとも失敗する</td><td><b>2 回目で止めて</b>、原因を調べる (外部の書き戻しも疑う)</td></tr>
+<tr><td>テストが時間切れ (<code>TEST_TIMEOUT</code>) で、2 回続く</td><td>延長せずに、止まって報告</td></tr>
+<tr><td><code>TIMEOUT</code> (結果が、待ち時間内に出ない)</td><td><b>再試行しない。</b>止まって報告 (ウォッチャーが空いてから、次を実行する)</td></tr>
+<tr><td><code>WATCHER_NOT_RUNNING</code></td><td>止まって、ウォッチャーの起動と、対象のフォルダが同じかの確認を、ユーザーに頼む</td></tr>
+<tr><td>テストが消えた・弱まった (<code>TEST_GUARD: ERROR</code>)</td><td>元に戻すか、ユーザーに確認 (勝手に基準を取り直さない)</td></tr>
+</table></div>
+</main></body></html>
