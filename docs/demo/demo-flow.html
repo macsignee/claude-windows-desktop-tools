@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>デモの流れ (ConnSet 30 分)</title>
+<style>
+:root{--bg:#fafaf8;--fg:#1f1f1c;--mut:#5f5e5a;--card:#fff;--line:#d9d7cf;--acc:#185fa5;--accbg:#e6f1fb;
+--pu:#eeedfe;--pus:#534ab7;--put:#3c3489;--am:#faeeda;--ams:#854f0b;--amt:#633806;--te:#e1f5ee;--tes:#0f6e56;--tet:#085041;--gr:#f1efe8;--grs:#5f5e5a;--grt:#444441}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b19;--fg:#ecebe6;--mut:#b4b2a9;--card:#252522;--line:#3d3c38;--acc:#85b7eb;--accbg:#0c447c;
+--pu:#3c3489;--pus:#afa9ec;--put:#cecbf6;--am:#633806;--ams:#fac775;--amt:#faeeda;--te:#085041;--tes:#5dcaa5;--tet:#9fe1cb;--gr:#444441;--grs:#b4b2a9;--grt:#d3d1c7}}
+:root[data-theme="dark"]{--bg:#1b1b19;--fg:#ecebe6;--mut:#b4b2a9;--card:#252522;--line:#3d3c38;--acc:#85b7eb;--accbg:#0c447c;
+--pu:#3c3489;--pus:#afa9ec;--put:#cecbf6;--am:#633806;--ams:#fac775;--amt:#faeeda;--te:#085041;--tes:#5dcaa5;--tet:#9fe1cb;--gr:#444441;--grs:#b4b2a9;--grt:#d3d1c7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 4px;font-weight:600}
+h2{font-size:20px;margin:36px 0 12px;font-weight:600;border-bottom:2px solid var(--line);padding-bottom:6px}
+p{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 16px}
+a{color:var(--acc)}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+svg text{font-family:inherit}
+.ts{font-size:12px;fill:var(--mut)}.th{font-size:13px;font-weight:600}
+.k-pre rect{fill:var(--gr);stroke:var(--grs)}.k-pre text{fill:var(--grt)}
+.k-exp rect{fill:var(--am);stroke:var(--ams)}.k-exp text{fill:var(--amt)}
+.k-live rect{fill:var(--te);stroke:var(--tes)}.k-live text{fill:var(--tet)}
+.k-talk rect{fill:var(--pu);stroke:var(--pus)}.k-talk text{fill:var(--put)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:8px 0}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid}
+.l-pre::before{background:var(--gr);border-color:var(--grs)}.l-exp::before{background:var(--am);border-color:var(--ams)}
+.l-live::before{background:var(--te);border-color:var(--tes)}.l-talk::before{background:var(--pu);border-color:var(--pus)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:10px 14px}
+.card.pre{border-left-color:var(--grs)}.card.exp{border-left-color:var(--ams)}.card.live{border-left-color:var(--tes)}.card.talk{border-left-color:var(--pus)}
+.card h3{font-size:16px;margin:0 0 2px;font-weight:600}
+.card .m{color:var(--mut);font-size:13px}
+.card p{margin:4px 0;font-size:14px;line-height:1.6}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--accbg);padding:1px 5px;border-radius:3px}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--accbg);color:var(--acc)}
+.tw{overflow-x:auto}
+ul{margin:6px 0;padding-left:1.4em}
+</style></head><body><main>
+<h1>デモの流れ: 接続設定ダイアログを、Claude と作る</h1>
+<p class="sub">題材: ConnSet (MFC のダイアログベース・GoogleTest・FlaUI)。全体で約 29 分。前半は、事前に作った成果を見て、後半は、ライブで 6 つの機能を見る。</p>
+
+<h2>1 全体の時間配分</h2>
+<div class="fig">
+<svg width="100%" viewBox="0 0 680 150" role="img"><title>デモの時間配分</title><desc>29 分を、導入・器の基本・事前実行の成果・UI テスト・デザイン検査・build-test-loop の解説・TDD・パッケージ・デバッグ・Git・まとめに分けた帯</desc>
+<g class="k-talk"><rect x="40" y="30" width="21" height="44" rx="3" stroke-width="0.5"/><text class="th" x="50.5" y="52" text-anchor="middle" dominant-baseline="central">0</text></g>
+<g class="k-exp"><rect x="62" y="30" width="62" height="44" rx="3" stroke-width="0.5"/><text class="th" x="93" y="52" text-anchor="middle" dominant-baseline="central">1-A</text></g>
+<g class="k-pre"><rect x="125" y="30" width="103" height="44" rx="3" stroke-width="0.5"/><text class="th" x="176.5" y="52" text-anchor="middle" dominant-baseline="central">1-B</text></g>
+<g class="k-live"><rect x="229" y="30" width="41" height="44" rx="3" stroke-width="0.5"/><text class="th" x="249.5" y="52" text-anchor="middle" dominant-baseline="central">2</text></g>
+<g class="k-live"><rect x="271" y="30" width="62" height="44" rx="3" stroke-width="0.5"/><text class="th" x="302" y="52" text-anchor="middle" dominant-baseline="central">3</text></g>
+<g class="k-exp"><rect x="334" y="30" width="41" height="44" rx="3" stroke-width="0.5"/><text class="th" x="354.5" y="52" text-anchor="middle" dominant-baseline="central">4-0</text></g>
+<g class="k-live"><rect x="376" y="30" width="103" height="44" rx="3" stroke-width="0.5"/><text class="th" x="427.5" y="52" text-anchor="middle" dominant-baseline="central">4-1</text></g>
+<g class="k-live"><rect x="480" y="30" width="31" height="44" rx="3" stroke-width="0.5"/><text class="th" x="495.5" y="52" text-anchor="middle" dominant-baseline="central">5</text></g>
+<g class="k-live"><rect x="512" y="30" width="83" height="44" rx="3" stroke-width="0.5"/><text class="th" x="553.5" y="52" text-anchor="middle" dominant-baseline="central">6</text></g>
+<g class="k-live"><rect x="596" y="30" width="31" height="44" rx="3" stroke-width="0.5"/><text class="th" x="611.5" y="52" text-anchor="middle" dominant-baseline="central">7</text></g>
+<g class="k-talk"><rect x="628" y="30" width="21" height="44" rx="3" stroke-width="0.5"/><text class="th" x="638.5" y="52" text-anchor="middle" dominant-baseline="central">8</text></g>
+<text class="ts" x="40" y="96">0 分</text>
+<text class="ts" x="125" y="96" text-anchor="middle">4</text>
+<text class="ts" x="229" y="96" text-anchor="middle">9</text>
+<text class="ts" x="334" y="96" text-anchor="middle">16</text>
+<text class="ts" x="480" y="96" text-anchor="middle">22.5</text>
+<text class="ts" x="596" y="96" text-anchor="middle">28</text>
+<text class="ts" x="649" y="96" text-anchor="end">29 分</text>
+</svg></div>
+<div class="legend"><span class="l-talk">話す (導入・まとめ)</span><span class="l-exp">解説</span><span class="l-pre">事前に作った成果を見る</span><span class="l-live">ライブで、Claude に頼む</span></div>
+
+<h2>2 場面ごとの内容</h2>
+<div class="cards">
+<div class="card talk"><h3>0 導入 <span class="m">(1 分)</span></h3><p>題材は、接続設定ダイアログ。認証を使うかどうかで、欄の有効・無効が変わる。人が決めること (要件・承認・Red の確定) と、Claude に任せることの分担。</p></div>
+<div class="card exp"><h3>1-A 器の基本 <span class="m">(3 分)</span></h3><p><code>/new-solution</code> の 1 行で、ソリューション (ダイアログ・ロジック層・単体テスト・UI テスト) ができる。ひな形のまま、ビルドとテストが通っている。</p></div>
+<div class="card pre"><h3>1-B 事前実行の成果 <span class="m">(5 分)</span></h3><p>手書きスケッチ + 要件書から、<code>/ui-test-first</code> で作った記録 (約 22 分)。計画 (承認 1 回) → 画面モデルのテスト Red → Green → UI テスト Red → Green。本物の記録を見る。</p></div>
+<div class="card live"><h3>2 UI テストの実行 <span class="m">(2 分)</span></h3><p>FlaUI が、実際のダイアログを操作する。「認証を使う」をオンにすると、ユーザー名・パスワードが有効になる。</p></div>
+<div class="card live"><h3>3 デザイン検査 <span class="m">(3 分。<code>ui-design-review</code>)</span></h3><p>UI デザインガイドラインに沿って、静的に検査する。パスワード欄の伏せ字漏れを指摘し、Claude が直す。</p></div>
+<div class="card exp"><h3>4-0 ビルドとテストの回し方 <span class="m">(2 分。<code>build-test-loop</code>)</span></h3><p>Claude は、Windows のウォッチャーに頼んで、ビルドとテストを回し、通るまで自分で直す。実例 (Red → Green) を見る。</p></div>
+<div class="card live"><h3>4-1 TDD の 1 周 <span class="m">(5 分。<code>cpp-test-first</code>)</span></h3><p>「ホスト名は 253 文字まで」を、テスト先行で足す。テストケースの表 → Red → <b>Red の確定 (人の承認)</b> → 実装 → Green。</p></div>
+<div class="card live"><h3>5 パッケージの候補 <span class="m">(1.5 分。<code>add-package</code>)</span></h3><p>「JSON で保存したい」→ vcpkg で、ライブラリの候補を探して示す。追加は、人が選んで、承認したときだけ。</p></div>
+<div class="card live"><h3>6 VS デバッグ <span class="m">(4 分。<code>vs-debug</code>)</span></h3><p>変更した行にブレークポイントを置き、止めて、変数を見て、ステップインする。</p></div>
+<div class="card live"><h3>7 Git <span class="m">(1.5 分)</span></h3><p>ブランチを切って、変更をコミットする。頼めば、push と PR まで行える。マージは、人が行う。</p></div>
+<div class="card talk"><h3>8 まとめ <span class="m">(1 分)</span></h3><p>要件 → テスト (Red → Green) → 実装 → 検査 → コミット。人がやったこと・Claude がやったこと。</p></div>
+</div>
+
+<h2>3 通して見える、3 つの約束</h2>
+<ul>
+<li><b>テストが先。</b>実装より前に、テストを書き、<b>アサーションの失敗 (Red)</b> を確かめる。</li>
+<li><b>人が決める点は、決まっている。</b>計画の承認・Red の確定・パッケージの選択。承認なしに、Claude は、作らない。</li>
+<li><b>テストを弱めて、通さない。</b>テストの削除や無効化は、基準 (<code>TEST_GUARD</code>) が見張り、承認なしには、通らない。</li>
+</ul>
+
+<h2>4 使う機能と、詳しい資料</h2>
+<div class="tw"><table>
+<tr><th>機能 (スキル)</th><th>場面</th><th>詳しい資料</th></tr>
+<tr><td><code>new-solution</code></td><td>1-A</td><td></td></tr>
+<tr><td><code>ui-test-first</code></td><td>1-B (事前実行)</td><td><a href="ui-test-first.html">ui-test-first.html</a> / 成果: <a href="conn-result.html">conn-result.html</a></td></tr>
+<tr><td>FlaUI の UI テスト (<code>build-test-loop</code> の <code>uitest_once.sh</code>)</td><td>2</td><td></td></tr>
+<tr><td><code>ui-design-review</code>・<code>mfc-check</code></td><td>3 (1-B にも結果)</td><td></td></tr>
+<tr><td><code>build-test-loop</code></td><td>4-0・4-1</td><td><a href="build-test-loop.html">build-test-loop.html</a></td></tr>
+<tr><td><code>cpp-test-first</code></td><td>4-1</td><td></td></tr>
+<tr><td><code>add-package</code></td><td>5</td><td></td></tr>
+<tr><td><code>vs-debug</code></td><td>6</td><td></td></tr>
+<tr><td><code>git-remote</code>・Git の操作</td><td>7</td><td></td></tr>
+</table></div>
+</main></body></html>

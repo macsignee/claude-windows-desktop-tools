@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ui-test-first の仕組みと実例</title>
+<style>
+:root{--bg:#fafaf8;--fg:#1f1f1c;--mut:#5f5e5a;--card:#fff;--line:#d9d7cf;--acc:#185fa5;--accbg:#e6f1fb;--ok:#3b6d11;--okbg:#eaf3de;--warn:#854f0b;--warnbg:#faeeda;--red:#a32d2d;--redbg:#fcebeb;
+--pu:#eeedfe;--pus:#534ab7;--put:#3c3489;--am:#faeeda;--ams:#854f0b;--amt:#633806;--te:#e1f5ee;--tes:#0f6e56;--tet:#085041;--gr:#f1efe8;--grs:#5f5e5a;--grt:#444441;--co:#faece7;--cos:#993c1d;--cot:#712b13}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b19;--fg:#ecebe6;--mut:#b4b2a9;--card:#252522;--line:#3d3c38;--acc:#85b7eb;--accbg:#0c447c;--ok:#97c459;--okbg:#27500a;--warn:#fac775;--warnbg:#633806;--red:#f09595;--redbg:#501313;
+--pu:#3c3489;--pus:#afa9ec;--put:#cecbf6;--am:#633806;--ams:#fac775;--amt:#faeeda;--te:#085041;--tes:#5dcaa5;--tet:#9fe1cb;--gr:#444441;--grs:#b4b2a9;--grt:#d3d1c7;--co:#712b13;--cos:#f0997b;--cot:#f5c4b3}}
+:root[data-theme="dark"]{--bg:#1b1b19;--fg:#ecebe6;--mut:#b4b2a9;--card:#252522;--line:#3d3c38;--acc:#85b7eb;--accbg:#0c447c;--ok:#97c459;--okbg:#27500a;--warn:#fac775;--warnbg:#633806;--red:#f09595;--redbg:#501313;
+--pu:#3c3489;--pus:#afa9ec;--put:#cecbf6;--am:#633806;--ams:#fac775;--amt:#faeeda;--te:#085041;--tes:#5dcaa5;--tet:#9fe1cb;--gr:#444441;--grs:#b4b2a9;--grt:#d3d1c7;--co:#712b13;--cos:#f0997b;--cot:#f5c4b3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 4px;font-weight:600}
+h2{font-size:20px;margin:40px 0 12px;font-weight:600;border-bottom:2px solid var(--line);padding-bottom:6px}
+h2 .n{display:inline-block;min-width:1.8em;color:var(--acc)}
+h3{font-size:17px;margin:24px 0 6px;font-weight:600}
+p{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 16px}
+.banner{background:var(--accbg);color:var(--acc);border:1px solid var(--acc);border-radius:8px;padding:10px 14px;font-weight:600;margin:16px 0}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--accbg);color:var(--acc)}
+.tw{overflow-x:auto}
+.tag{display:inline-block;border-radius:4px;padding:0 8px;font-size:13px;font-weight:600}
+.red{background:var(--redbg);color:var(--red)}.green{background:var(--okbg);color:var(--ok)}.amb{background:var(--warnbg);color:var(--warn)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--accbg);padding:1px 5px;border-radius:3px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow-x:auto;font-size:13px;line-height:1.55}
+pre code{background:none;padding:0}
+ul,ol{margin:6px 0;padding-left:1.4em}
+.note{color:var(--mut);font-size:14px}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+svg text{font-family:inherit}
+.t{font-size:14px;fill:var(--fg)}.ts{font-size:12px;fill:var(--mut)}.th{font-size:14px;font-weight:600;fill:var(--fg)}
+.arr{stroke:var(--mut);stroke-width:1.5;fill:none}
+.bp rect{fill:var(--pu);stroke:var(--pus)}.bp .th{fill:var(--put)}.bp .ts{fill:var(--pus)}
+.ba rect{fill:var(--am);stroke:var(--ams)}.ba .th{fill:var(--amt)}.ba .ts{fill:var(--ams)}
+.bt rect{fill:var(--te);stroke:var(--tes)}.bt .th{fill:var(--tet)}.bt .ts{fill:var(--tes)}
+.bg rect{fill:var(--gr);stroke:var(--grs)}.bg .th{fill:var(--grt)}.bg .ts{fill:var(--grs)}
+.bc rect{fill:var(--co);stroke:var(--cos)}.bc .th{fill:var(--cot)}.bc .ts{fill:var(--cos)}
+</style></head><body><main>
+<h1>ui-test-first: 画面を、テストを先に書いて作る</h1>
+<p class="sub">題材: ConnSet (MFC のダイアログベース・層は LogicLayer の 1 つ)。実例は、2026-12-09 の事前実行 (本物の記録)。時刻は JST。</p>
+<div class="banner">手書きスケッチ 1 枚と、要件書 1 通から、画面 (ダイアログ) を作る。<b>テストが先。承認は、計画の 1 回だけ。</b></div>
+
+<h2><span class="n">1</span>何を、どこで確かめるか (役割分担)</h2>
+<div class="tw"><table>
+<tr><th>確かめること</th><th>手段</th><th>理由</th></tr>
+<tr><td><b>規則</b>: 範囲 (ポート 1〜65535)・有効条件 (認証オンのときだけユーザー名が有効)・「接続」の可否</td><td><b>単体テスト</b> (GoogleTest) を、<b>画面モデル</b>に対して</td><td>画面を開かずに、数秒で確かめられる。MFC の型を持たない</td></tr>
+<tr><td><b>配線</b>: 画面が、画面モデルに、つながっていること</td><td><b>UI テスト</b> (FlaUI)。連続操作を 1 本</td><td>実際のダイアログを、人と同じ順に操作して確かめる。遅いので、主要な流れに絞る</td></tr>
+<tr><td><b>実行しなくても分かる不整合</b>: リソース ID の重複・パスワード欄の伏せ字・ボタンの並び</td><td><b>静的検査</b> (<code>mfc-check</code>・<code>ui_guideline_check</code>)</td><td>読み取りだけ。ウォッチャーも要らない</td></tr>
+</table></div>
+<p class="note">UI テストの対象外: 見た目・レイアウト・色。規則は、ダイアログに書かない (画面モデルに置く)。</p>
+
+<h2><span class="n">2</span>全体の流れ</h2>
+<div class="fig">
+<svg width="100%" viewBox="0 0 680 330" role="img"><title>ui-test-first の流れ</title><desc>計画を立てて承認を受け、画面モデルの単体テストで Red から Green、最小の View で UI テストを Red にして基準を取り、View をつないで Green、静的検査と目視で終える流れ</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<g class="bc"><rect x="40" y="30" width="180" height="64" rx="8" stroke-width="0.5"/>
+<text class="th" x="130" y="52" text-anchor="middle" dominant-baseline="central">計画</text>
+<text class="ts" x="130" y="72" text-anchor="middle" dominant-baseline="central">承認は 1 回だけ (人)</text></g>
+<g class="bp"><rect x="250" y="30" width="180" height="64" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="52" text-anchor="middle" dominant-baseline="central">① 画面モデル Red</text>
+<text class="ts" x="340" y="72" text-anchor="middle" dominant-baseline="central">スタブで、単体テストが失敗</text></g>
+<g class="bt"><rect x="460" y="30" width="180" height="64" rx="8" stroke-width="0.5"/>
+<text class="th" x="550" y="52" text-anchor="middle" dominant-baseline="central">② 画面モデル Green</text>
+<text class="ts" x="550" y="72" text-anchor="middle" dominant-baseline="central">本物を実装して、全部通る</text></g>
+<g class="bp"><rect x="460" y="150" width="180" height="64" rx="8" stroke-width="0.5"/>
+<text class="th" x="550" y="172" text-anchor="middle" dominant-baseline="central">③ UI テスト Red</text>
+<text class="ts" x="550" y="192" text-anchor="middle" dominant-baseline="central">最小の View → 基準を取る</text></g>
+<g class="bt"><rect x="250" y="150" width="180" height="64" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="172" text-anchor="middle" dominant-baseline="central">④ つないで Green</text>
+<text class="ts" x="340" y="192" text-anchor="middle" dominant-baseline="central">View を画面モデルにつなぐ</text></g>
+<g class="bg"><rect x="40" y="150" width="180" height="64" rx="8" stroke-width="0.5"/>
+<text class="th" x="130" y="172" text-anchor="middle" dominant-baseline="central">⑤ 静的検査・目視</text>
+<text class="ts" x="130" y="192" text-anchor="middle" dominant-baseline="central">報告して終わる</text></g>
+<line x1="220" y1="62" x2="248" y2="62" class="arr" marker-end="url(#arrow)"/>
+<line x1="430" y1="62" x2="458" y2="62" class="arr" marker-end="url(#arrow)"/>
+<line x1="550" y1="94" x2="550" y2="148" class="arr" marker-end="url(#arrow)"/>
+<line x1="460" y1="182" x2="432" y2="182" class="arr" marker-end="url(#arrow)"/>
+<line x1="250" y1="182" x2="222" y2="182" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="40" y="250">①②は、build_test_once.sh。③④は、uitest_once.sh (裏のデスクトップで実行)。</text>
+<text class="ts" x="40" y="272">③より前に、View の本体を書かない。Red でなければ、止まって、ユーザーに聞く。</text>
+<text class="ts" x="40" y="294">どの段階も、Windows のウォッチャーが実行する (build-test-loop と同じ仕組み)。</text>
+</svg></div>
+
+<h2><span class="n">3</span>入力と、計画 (承認は 1 回だけ)</h2>
+<h3>3-1 入力: 手書きスケッチ + 要件書</h3>
+<ul>
+<li><b>手書きスケッチ</b>が決めるのは、<b>構造</b> (何が、どこに、どう並ぶか)。Claude は、確認の一覧 (部品・種類・画像上の文言・位置・確信) を見せて、読み取りを確かめる。確信が「低」の部品は、質問になる。ConnSet では、部品 9 つが、すべて「高」だった。</li>
+<li><b>要件書</b>が決めるのは、<b>動作</b> (識別名・Enter の動作・「接続」の有効条件)。スケッチに描かないことは、ここで渡す。</li>
+</ul>
+<h3>3-2 計画の表 (Claude が出す)</h3>
+<p>部品ごとの、<b>識別の名前</b>と、<b>守る規則 ID</b> (UI デザインガイドラインの規則):</p>
+<div class="tw"><table>
+<tr><th>部品</th><th>種類</th><th>識別名 (MFC: リソース ID)</th><th>守る規則 ID</th></tr>
+<tr><td>ホスト名</td><td>Edit</td><td><code>IDC_HOST</code></td><td>UI-CTL-020、UI-ACC-002</td></tr>
+<tr><td>ポート</td><td>Edit (ES_NUMBER)</td><td><code>IDC_PORT</code></td><td>UI-CTL-023、UI-CTL-031</td></tr>
+<tr><td>パスワード</td><td>Edit (ES_PASSWORD・認証オンで有効)</td><td><code>IDC_PASSWORD</code></td><td>UI-CTL-024、UI-STA-002</td></tr>
+<tr><td>接続 / 閉じる</td><td>Button</td><td><code>IDC_CONNECT</code> / <code>IDCANCEL</code></td><td>UI-CTL-014 / UI-CTL-010・011</td></tr>
+</table></div>
+<p class="note">抜粋 (全 8 行のうちの 4 行)。テストは、MFC では、リソース ID の数値 (例: ホスト名 = 1001) で、部品を探す。</p>
+<p><b>操作と期待</b> (12 件。具体例が、そのままテストケースになる):</p>
+<div class="tw"><table>
+<tr><th>#</th><th>操作</th><th>期待</th><th>確かめる場所</th></tr>
+<tr><td>1</td><td>起動直後</td><td>ホスト名空・443・HTTPS・認証オフ・10。ユーザー名・パスワード・接続は無効</td><td>単体 + UI</td></tr>
+<tr><td>4〜5</td><td>ポート 1・65535 / 0・65536</td><td>反映 / 反映せず (前の値を保持)・範囲外の誤り</td><td>単体</td></tr>
+<tr><td>7〜8</td><td>認証オフ / オンで、ユーザー名・パスワードを変更</td><td>反映しない / 反映する</td><td>単体</td></tr>
+<tr><td>12</td><td>example.com → ポート 0 → 8443 → HTTP → 認証オン → admin/secret → 認証オフ</td><td>接続・ユーザー名・パスワードの有効 / 無効が、順に変わる</td><td>UI テスト (1 本)</td></tr>
+</table></div>
+<p class="note">抜粋 (全 12 件のうちの 4 件)。<b>状態を持つ項目</b> (有効・無効) は、局面ごとの行 (起動直後・値の反映・認証の切り替え) が出る。</p>
+<h3>3-3 承認 (ここで、1 回だけ止まる)</h3>
+<p>計画の末尾に、<b>進め方の段階 (①〜⑤)</b> を、そのまま示す。承認の対象は、この段階。承認のあと、サイクルの中は、止まらずに進む (<b>Red でないときなど、決まった場合だけ、止まる</b>)。承認された設計は、<code>docs/design/&lt;画面&gt;.md</code> に保存される。</p>
+
+<h2><span class="n">4</span>① ② 画面モデルのテスト先行: Red → Green</h2>
+<p>規則は、<b>MFC の型を持たない画面モデル</b> (<code>ConnSettingsScreenModel</code>。LogicLayer) に置く。12 件の単体テストを、<b>実装より先に</b>書く。</p>
+<ul>
+<li><span class="tag red">Red</span> スタブ (期待と違う値を返すだけ) で実行: <b>21 件中 9 件が失敗</b> (21 = 新しい 12 件 + 旧ひな形の 9 件)。失敗の理由は、アサーションの不一致 (例: ポートが 0、期待は 443)。</li>
+<li><span class="tag green">Green</span> 本物を実装して、<b>21 件がすべて PASSED</b>。</li>
+</ul>
+<p>実行の仕組みと、実際の出力は、<code>build-test-loop.html</code> (第 3 節) を参照。</p>
+
+<h2><span class="n">5</span>③ UI テスト: 最小の View で Red → 基準</h2>
+<h3>5-1 UI テストを、先に書く</h3>
+<p>連続操作を、<b>1 本</b> (8 ステップ)。人が操作する順に、Step で並べる。</p>
+<div class="tw"><table>
+<tr><th>#</th><th>操作</th><th>確かめること</th></tr>
+<tr><td>1</td><td>起動直後</td><td>ユーザー名・パスワード・「接続」が無効</td></tr>
+<tr><td>2</td><td>ホスト名に example.com</td><td>「接続」が有効になる</td></tr>
+<tr><td>3</td><td>ポートに 0</td><td>「接続」が無効になる</td></tr>
+<tr><td>4</td><td>ポートを 8443 に直す</td><td>「接続」が有効に戻る</td></tr>
+<tr><td>5</td><td>プロトコルを HTTP にする</td><td>コンボの表示が HTTP</td></tr>
+<tr><td>6</td><td>「認証を使う」をオン</td><td>ユーザー名・パスワードが有効、「接続」は無効 (空のため)</td></tr>
+<tr><td>7</td><td>ユーザー名 admin・パスワード secret</td><td>「接続」が有効になる</td></tr>
+<tr><td>8</td><td>「認証を使う」をオフ</td><td>ユーザー名・パスワードが無効に戻る</td></tr>
+</table></div>
+<ul>
+<li>操作は、<b>UI オートメーションのパターン</b> (<code>Invoke</code>・<code>Value</code>・<code>Toggle</code>) だけ。マウスやキーボードの入力は、使わない。</li>
+<li>期待値は、<b>仕様 (具体例) から、直接書く</b>。実装の出力を、写さない。待ちは <code>WaitFor</code> (<code>Thread.Sleep</code> は使わない)。</li>
+</ul>
+<h3>5-2 最小の View で、Red を確かめる</h3>
+<p>部品を<b>名前つきで置いただけ</b>の、<b>画面モデルにつながっていない</b>ダイアログを作り、UI テストを実行する。</p>
+<ul>
+<li><span class="tag red">Red</span> ステップ 1 で失敗: 「ユーザー名が、起動直後から有効になっている」。</li>
+<li>これは、<b>未実装を、正しい理由で検出している</b> (テストが壊れているのではない)。画面を見つけ、部品を見つけ、期待と違う状態を、検出できている。</li>
+<li><b>最初の実行が PASSED なら、Red ではない</b> (View の本体を、先に書いた)。基準は作らず、止まって、ユーザーに聞く。</li>
+</ul>
+<h3>5-3 基準を取る (Red の直後だけ)</h3>
+<p><code>test_guard.py snapshot</code> で、UI テストの内容を、<b>仕様として凍結</b>する。以後、テストを弱めて通すことは、できない (第 7 節)。</p>
+
+<h2><span class="n">6</span>④ つないで Green</h2>
+<ul>
+<li>ダイアログを、本物の画面モデルにつなぐ (起動時に、画面モデルを渡す)。ビルドして、同じ条件で、UI テストを実行する。<span class="tag green">Green</span> <b>8 ステップすべて通る</b>。</li>
+<li><b>失敗したとき:</b> 失敗時のスクリーンショット (PNG) を、<b>Claude が、画像として読む</b>。操作の記録 (<code>ui-trace.txt</code>) と、失敗メッセージも読み、原因を直す。<b>期待値を、実際の画面に合わせて変えることは、しない。</b></li>
+<li><b>画面モデルに、足りないものが見つかったら</b>、View の中で補わず、ロジック層に戻って、単体テストを先に書く。</li>
+<li><b>Green になったら、その画面の全 UI テストを 1 回</b>実行して、回帰を確かめる。</li>
+<li><b>止めどき:</b> 1 つの画面の、1 サイクルで、UI テストの実行は、合計 5 回まで。</li>
+</ul>
+
+<h2><span class="n">7</span>テストの改変を見張る: <code>TEST_GUARD</code></h2>
+<ul>
+<li>毎回の実行の前後と、報告の前に、<code>test_guard.py check</code> が、基準と見比べる。テストが消えた・アサーションが弱まった・無視 (<code>[Ignore]</code>) が付いた場合は、<code>TEST_GUARD: ERROR</code> が出て、<b>元に戻すか、ユーザーに確認する</b>。</li>
+<li><b>実際の例 (事前実行):</b> 旧ひな形の UI テスト (<code>MainWindowUiTests.cs</code>) を、計画どおり、接続設定のテストに置き換えたとき、<code>TEST_GUARD: ERROR (error 5)</code>。「<b>テストが消えた</b> (ファイルごと削除)」が 5 件 (<code>TMG001</code>)。</li>
+<li>置き換えは、計画で承認済みだったので、基準を取り直した (<code>snapshot --approved</code>)。以降は <code>OK</code>。<b>承認なしにテストが消えたら、通してはいけない</b>、という仕組み。</li>
+</ul>
+
+<h2><span class="n">8</span>⑤ 静的検査・目視確認</h2>
+<div class="tw"><table>
+<tr><th>検査</th><th>見るもの</th><th>結果 (事前実行)</th></tr>
+<tr><td><code>mfc-check</code></td><td>リソース ID の重複・未定義、メッセージマップとハンドラの不整合、ダイアログと DDX の不整合、層の依存の違反</td><td>error 0 / warning 0 (3 プロジェクト)</td></tr>
+<tr><td><code>ui_guideline_check</code></td><td>UI デザインガイドライン (v2.10): パスワード欄の伏せ字、タブ順、ボタンの並び・位置、文字切れのおそれ</td><td>error 0 / warning 0 (info 1 件: <code>UIG-LAY006</code>)</td></tr>
+</table></div>
+<ul>
+<li><b>目視確認 (プレビュー):</b> 画面ごとに、その画面を開いた状態を撮影するテスト (<code>Preview_&lt;画面&gt;</code>) を 1 つ置く。<b>アサーションは置かない。</b>ユーザーが、実際に見たいときは、ユーザーのデスクトップで、ゆっくり実行する (<code>--visible --slowmo 800</code>)。</li>
+<li><b>報告</b>には、画面モデルの Red (件数・理由)、UI テストの Red (件数・理由)、<code>TEST_GUARD:</code> の行を、必ず書く。確認できていないこと (見た目は目視) も、書く。</li>
+</ul>
+
+<h2><span class="n">9</span>守られる規則 (まとめ)</h2>
+<div class="tw"><table>
+<tr><th>規則</th><th>守られないと</th></tr>
+<tr><td>③より前に、View の本体を書かない</td><td>UI テストが最初から通り、Red を確かめられない</td></tr>
+<tr><td>最初の実行が PASSED なら、止まって、ユーザーに聞く</td><td>基準が、意味のないテストを凍結する</td></tr>
+<tr><td>基準を取るのは、Red の直後だけ</td><td>「テストを弱めて通した」改変が、基準に取り込まれる</td></tr>
+<tr><td>期待値は、仕様から書く。実際の画面に合わせて変えない</td><td>バグを、期待値として、固定してしまう</td></tr>
+<tr><td>規則は、画面モデルに置く。View に書かない</td><td>画面を開かないと、規則を確かめられない</td></tr>
+<tr><td>UI テストは、主要な流れ 1 本に絞る。見た目・色は、対象外</td><td>遅く、壊れやすいテストが増える</td></tr>
+<tr><td>実行は、合計 5 回まで。承認なしの、テストの削除・無効化は、しない</td><td>直らないまま、回り続ける / 通すために、テストを消す</td></tr>
+</table></div>
+
+<h2><span class="n">10</span>実例の時間 (事前実行)</h2>
+<div class="tw"><table>
+<tr><th>時刻 (JST)</th><th>何が起きたか</th></tr>
+<tr><td>16:50:37</td><td><code>/ui-test-first</code> 開始 (要件書とスケッチを読む)</td></tr>
+<tr><td>17:00:31</td><td>計画を提示し、承認 (質問は、この 1 回だけ)。ここまで、約 10 分</td></tr>
+<tr><td>17:06:54</td><td>画面モデルの単体テストが、全部 Green (① ②)</td></tr>
+<tr><td>17:09:34</td><td>UI テスト Red (③)。ステップ 1 で失敗</td></tr>
+<tr><td>17:11:25</td><td>UI テスト Green (④)</td></tr>
+<tr><td>17:12:53</td><td>完了 (静的検査・報告まで)</td></tr>
+</table></div>
+<p class="note">合計 22 分 16 秒 (計画 約 10 分 + 実装 約 12 分)。確認の待ち時間を除く。</p>
+</main></body></html>
