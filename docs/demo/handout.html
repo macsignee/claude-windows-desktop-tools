@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>配布資料: Claude と、Windows デスクトップアプリを作る</title>
+<style>
+:root{--bg:#fff;--fg:#1f1f1c;--mut:#5f5e5a;--line:#c9c7bf;--acc:#185fa5;--accbg:#e6f1fb;--okbg:#eaf3de;--ok:#3b6d11;--warnbg:#faeeda;--warn:#854f0b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not(.print){--bg:#1b1b19;--fg:#ecebe6;--mut:#b4b2a9;--line:#3d3c38;--acc:#85b7eb;--accbg:#0c447c;--okbg:#27500a;--ok:#97c459;--warnbg:#633806;--warn:#fac775}}
+:root[data-theme="dark"]{--bg:#1b1b19;--fg:#ecebe6;--mut:#b4b2a9;--line:#3d3c38;--acc:#85b7eb;--accbg:#0c447c;--okbg:#27500a;--ok:#97c459;--warnbg:#633806;--warn:#fac775}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+.page{max-width:860px;margin:0 auto;padding:20px 16px 28px}
+h1{font-size:23px;margin:0 0 2px;font-weight:600}
+h2{font-size:16px;margin:18px 0 6px;font-weight:600;color:var(--acc);border-bottom:1.5px solid var(--line);padding-bottom:3px}
+p{margin:5px 0}
+.sub{color:var(--mut);margin:0 0 10px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
+th,td{border:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}
+th{background:var(--accbg);color:var(--acc)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--accbg);padding:0 4px;border-radius:3px}
+pre{background:var(--accbg);border-radius:6px;padding:7px 10px;font-size:12px;line-height:1.5;overflow-x:auto;margin:6px 0}
+pre code{background:none;padding:0}
+ul{margin:4px 0;padding-left:1.3em}
+li{margin:1px 0}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.three div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.three b{display:block;color:var(--acc)}
+.note{color:var(--mut);font-size:12.5px}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;font-weight:600}
+.pre{background:var(--okbg);color:var(--ok)}.live{background:var(--warnbg);color:var(--warn)}
+@media (max-width:640px){.three{grid-template-columns:1fr}}
+@media print{
+ @page{size:A4;margin:12mm}
+ :root{--bg:#fff;--fg:#000}
+ body{font-size:10.5pt;line-height:1.55}
+ .page{max-width:none;padding:0}
+ .p2{break-before:page}
+ a{color:inherit;text-decoration:none}
+}
+</style></head><body>
+<div class="page">
+<h1>Claude と、Windows デスクトップアプリを作る</h1>
+<p class="sub">テストを先に書き、ビルド・テスト・デバッグ・コミットまでを、Claude Code が進める。題材: MFC の接続設定ダイアログ。</p>
+
+<h2>1 何ができるか</h2>
+<p>Claude Code (WSL) が、Windows 側の Visual Studio を使って、<b>C++ (MFC・Win32・DLL。GoogleTest)</b> と <b>.NET (WPF・WinForms。MSTest)</b> のソリューションを、作る・ビルドする・テストする・デバッグする。Windows 側に常駐する「ウォッチャー」が、ビルドやテストを実行し、Claude は、その結果のファイルを読んで、直して、通るまで繰り返す。</p>
+
+<h2>2 今日のデモの流れ (約 29 分)</h2>
+<table>
+<tr><th style="width:3.2em">場面</th><th>内容</th><th style="width:5.5em">方式</th></tr>
+<tr><td>1-A</td><td>器の基本: <code>/new-solution</code> の 1 行で、ダイアログ・ロジック層・単体テスト・UI テストのソリューションができる</td><td><span class="tag pre">解説</span></td></tr>
+<tr><td>1-B</td><td>事前実行の成果: 手書きスケッチ + 要件書 → 計画 (承認 1 回) → 画面モデルのテスト Red → Green → UI テスト Red → Green (約 22 分の記録)</td><td><span class="tag pre">記録</span></td></tr>
+<tr><td>2</td><td>UI テスト (FlaUI) を、実際のデスクトップで実行する</td><td><span class="tag live">ライブ</span></td></tr>
+<tr><td>3</td><td>UI デザインガイドラインに沿った静的検査 (パスワード欄の伏せ字漏れを指摘して、直す)</td><td><span class="tag live">ライブ</span></td></tr>
+<tr><td>4</td><td>ビルドとテストを通るまで回す仕組みの解説 + TDD の 1 周 (「ホスト名は 253 文字まで」を、テスト先行で足す)</td><td><span class="tag live">ライブ</span></td></tr>
+<tr><td>5</td><td>ライブラリの候補を、vcpkg で探して示す</td><td><span class="tag live">ライブ</span></td></tr>
+<tr><td>6</td><td>Visual Studio でデバッグ (ブレークポイント・変数・ステップイン)</td><td><span class="tag live">ライブ</span></td></tr>
+<tr><td>7</td><td>ブランチを切って、コミットする (頼めば、push と PR まで)</td><td><span class="tag live">ライブ</span></td></tr>
+</table>
+
+<h2>3 通して見える、3 つの約束</h2>
+<div class="three">
+<div><b>テストが先</b>実装より前にテストを書き、アサーションの失敗 (Red) を確かめる。</div>
+<div><b>人が決める点は決まっている</b>計画の承認・Red の確定・パッケージの選択。承認なしに、Claude は作らない。</div>
+<div><b>テストを弱めて通さない</b>テストの削除・無効化は、基準 (<code>TEST_GUARD</code>) が見張り、承認なしには通らない。</div>
+</div>
+
+<h2>4 仕組み (1 行)</h2>
+<pre><code>Claude Code (WSL) ──フラグのファイル──▶ Windows のウォッチャー ─▶ MSBuild / テスト exe / Visual Studio
+                  ◀──結果のファイル───</code></pre>
+<p class="note">WSL からは、Windows の MSBuild も Visual Studio も、直接動かせない。そのため、ファイルで受け渡す。1 周は、約 15〜20 秒。同じ失敗が続くときや、最大 5 回で、止まる。</p>
+</div>
+
+<div class="page p2">
+<h2>5 機能 (Skill) の一覧</h2>
+<table>
+<tr><th>起動のしかた</th><th>Skill</th><th>できること</th></tr>
+<tr><td rowspan="4">スラッシュで打つ</td><td><code>/new-solution</code></td><td>ソリューションを 1 つ作る (MFC・WPF・WinForms。層・テスト・UI テストを選ぶ)</td></tr>
+<tr><td><code>/new-solutions</code></td><td>種類違いの候補を、まとめて作って比べる</td></tr>
+<tr><td><code>/add-project</code></td><td>既存のソリューションに、層・テスト・画面を足す</td></tr>
+<tr><td><code>/ui-test-first</code></td><td>画面を作りながら、UI テストを先に書く</td></tr>
+<tr><td rowspan="12">依頼文で、Claude が選ぶ</td><td><code>cpp-test-first</code> / <code>csharp-test-first</code></td><td>テストを先に書いて、Red を確かめる (C++ / C#)</td></tr>
+<tr><td><code>build-test-loop</code></td><td>ビルドとテストを、通るまで回す</td></tr>
+<tr><td><code>auto-build</code></td><td>ビルドして、エラーを直す</td></tr>
+<tr><td><code>mfc-check</code> / <code>wpf-check</code> / <code>winforms-check</code></td><td>実行時に壊れる所を、静的に検査する</td></tr>
+<tr><td><code>ui-design-review</code></td><td>UI デザインガイドラインに沿って、設計・レビューする</td></tr>
+<tr><td><code>add-package</code></td><td>NuGet・vcpkg・GitHub のソースで、ライブラリを足す</td></tr>
+<tr><td><code>vs-debug</code></td><td>Visual Studio で、開く・ブレークポイント・デバッグ実行・変数の確認・ステップ実行</td></tr>
+<tr><td><code>git-remote</code></td><td>push・fetch・状態の確認 (認証は Visual Studio の Git と同じ)</td></tr>
+<tr><td><code>git-publish</code></td><td>フォルダを、新しいリポジトリにして、GitHub に上げる</td></tr>
+</table>
+
+<h2>6 使うための前提</h2>
+<ul>
+<li><b>Windows:</b> Visual Studio (C++ のデスクトップ開発。.NET を使うなら、.NET のワークロード)・WSL・Claude Code (WSL 側)。C++ のライブラリは vcpkg。</li>
+<li><b>対象:</b> Windows デスクトップの Visual Studio / MSBuild のソリューション。テストは、C++ が GoogleTest、.NET が MSTest。</li>
+<li><b>対象外:</b> ASP.NET Core などの Web、MAUI、Linux / macOS 向けの .NET、組み込みの C++。</li>
+</ul>
+
+<h2>7 導入 (WSL のターミナルで、リポジトリのルートから)</h2>
+<pre><code>install/install.sh --dry-run     # 何をコピーするかだけ表示
+install/install.sh               # Skill・規約・ホスト側ツールを配る</code></pre>
+<ul>
+<li>Skill は <code>~/.claude/skills</code>、ホスト側ツール (ウォッチャー) は Windows 側の <code>C:\tools\claude-watcher\</code> に置かれる。</li>
+<li>Windows 側で、ウォッチャー (<code>run_watcher.cmd</code>) を、作業するフォルダごとに起動する。Claude Code は、新しいセッションで起動する。</li>
+<li>プロジェクトの <code>.claude/</code> に配って、チームで共有することもできる。</li>
+</ul>
+
+<h2>8 もっと知るには</h2>
+<ul>
+<li>リポジトリ: <a href="https://github.com/macsignee/claude-windows-desktop-tools">github.com/macsignee/claude-windows-desktop-tools</a> (MIT ライセンス)</li>
+<li>使い方 (どのコマンドを打つか・承認の言い方・困ったとき): リポジトリの <code>docs/USAGE.md</code></li>
+<li>仕様の整理と機能の追加は、別のリポジトリ <code>claude-spec-workflow</code> (今日のデモでは使わない)。</li>
+</ul>
+<p class="note">本資料は、2026-12 時点の内容。事前実行の数字 (約 22 分・21 件中 9 件失敗 → 21 件通過 など) は、デモの題材 (ConnSet) での実測。</p>
+</div>
+</body></html>
